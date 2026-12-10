@@ -53,6 +53,12 @@ Short ADR entries. New decisions are appended; superseded ones are marked, not d
 | D17 | Centred median smoother (detection runs one window behind) | Trailing median | Onsets land on the right window instead of one hop late (M1) |
 | D18 | Dependency rules enforced by a Jest test | ESLint `no-restricted-imports` | Repo has no ESLint; Next 16 dropped `next lint` (M1) |
 | D19 | ORT wasm copied to `public/ort/` at predev/prebuild, gitignored | Commit 15 MB wasm; CDN | Same origin for offline nights without bloating git (M1) |
+| D20 | `clips.quota.talk` default 4 (was 0); `clips.keepTalk` (default false) still forces it to 0 | Keep 0 | With 0, turning keepTalk on (Adam wants talk clips) kept nothing; privacy default unchanged (M2) |
+| D21 | Resume offer allowed until `session.morningHour` on the morning after `nightOf` (session zone) | "Local hour < morningHour" | The literal rule refused a kill at 23:30 relaunched at 23:40 (M2) |
+| D22 | Own service worker `public/sleep-sw.js`, scope `/sleep`, built from `sw/swCore.js` with a content-hash version; spike route bypassed | next-pwa/serwist; scope `/` | Main audiochi pages stay uncontrolled; no new dependency; a new model or ORT build means a new worker, which waits for an idle page (R14) (M2) |
+| D23 | `STORAGE_OK` resets the consecutive storage-error count | Count never resets | `store.maxConsecutiveErrors` means consecutive; five transient errors in a whole night must not stop it (M2) |
+| D24 | Clip policy, ring and recorder injected into the session (`makeClipRecorder`) | session imports clips/ | Keeps session free of storage; simulated nights inject the same recorder (M2) |
+| D25 | Int16 ring conversion without `Math.round` in the hot loop | Keep `Math.round` | Same result; ~50× faster under Jest's vm contexts (an 8 h simulated night went from 48 s to 2.6 s) (M2) |
 
 ## Open questions for Adam
 

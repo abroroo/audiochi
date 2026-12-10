@@ -52,6 +52,7 @@ export const SIGNALS = freeze([
   "RETRY",
   "STORAGE_FULL",
   "STORAGE_ERROR",
+  "STORAGE_OK",
   "POWER_CHANGED",
   "PLANNED_END",
   "MAX_DURATION",

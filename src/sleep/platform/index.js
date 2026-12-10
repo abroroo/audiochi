@@ -8,6 +8,8 @@ import { createWebKeepAwake } from "./keepAwake.web";
 import { createWebPower } from "./power.web";
 import { createWebLifecycle } from "./lifecycle.web";
 import { createSingleInstance } from "./singleInstance";
+import { createWebPersistence } from "./persistence.web";
+import { createSwUpdater } from "./serviceWorker.web";
 
 /**
  * @param {{ config: any, clock: any, g?: any }} deps  g = host global (window)
@@ -42,5 +44,21 @@ export function createWebPlatform({ config, clock, g = globalThis }) {
       AudioWorkletNodeImpl: g.AudioWorkletNode,
     },
     fetchImpl: (url, init) => g.fetch(url, init),
+    persistence: createWebPersistence({ nav }),
+    indexedDB: { factory: g.indexedDB, KeyRange: g.IDBKeyRange },
+    /** Path of the page, to register the service worker only on /sleep routes. */
+    path: () => g.location?.pathname || "",
+    /** @param {{ isBusy: () => boolean, onUpdated?: () => void, log?: any }} opts */
+    serviceWorker: (opts) =>
+      createSwUpdater({
+        container: nav.serviceWorker || null,
+        url: config.sw.url,
+        scope: config.sw.scope,
+        resourceUrls: () =>
+          (g.performance?.getEntriesByType?.("resource") || [])
+            .map((e) => e.name)
+            .concat(g.location?.href || []),
+        ...opts,
+      }),
   };
 }

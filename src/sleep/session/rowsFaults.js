@@ -96,5 +96,10 @@ export const FAULT_ROWS = [
     stay([fx(E.WARN, { code: "storageFull" }), fx(E.DISABLE_CLIPS)]),
   ],
   [ACTIVE_STATES, [S.STORAGE_ERROR], storageError],
+  [
+    ACTIVE_STATES,
+    [S.STORAGE_OK],
+    (s, e, c) => ({ to: s, effects: [], ctx: { ...c, storageErrors: 0 } }),
+  ],
   [REC, [S.POWER_CHANGED], power],
 ];

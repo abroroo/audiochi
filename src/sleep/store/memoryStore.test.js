@@ -1,31 +1,25 @@
 /** @jest-environment node */
-import { createMemoryStore } from "./memoryStore";
-import { createBus } from "../core/bus";
-import { EVENTS } from "../core/events";
+import { createMemoryRecordStore } from "./memoryStore";
+import { runRecordStoreContract } from "./recordStore.contract";
+import { ERROR_CODES, storeErrorName } from "../core/errors";
 
-describe("memoryStore", () => {
-  it("keeps sessions and gaps and collects bus records", async () => {
-    const store = createMemoryStore();
-    const bus = createBus();
-    const detach = store.attach(bus);
-    await store.sessions.create({ id: "s", status: "arming" });
-    await store.sessions.update("s", { status: "recording" });
-    expect(await store.sessions.get("s")).toEqual({ id: "s", status: "recording" });
-    await expect(store.sessions.update("x", {})).rejects.toThrow(/no session/);
-    store.gaps.put({ id: "g2", start: 5 });
-    store.gaps.put({ id: "g1", start: 1 });
-    bus.emit(EVENTS.EVENT_CLOSED, { id: "e" });
-    bus.emit(EVENTS.EPISODE_UPDATED, { id: "p", n: 1 });
-    bus.emit(EVENTS.EPISODE_UPDATED, { id: "p", n: 2 });
-    bus.emit(EVENTS.MINUTE_CLOSED, { t: 0 });
-    detach();
-    bus.emit(EVENTS.EVENT_CLOSED, { id: "late" });
-    const snap = store.snapshot();
-    expect(snap.gaps.map((g) => g.id)).toEqual(["g1", "g2"]);
-    expect(snap.events).toEqual([{ id: "e" }]);
-    expect(snap.episodes).toEqual([{ id: "p", n: 2 }]);
-    expect(snap.minutes).toHaveLength(1);
-    await store.sessions.remove("s");
-    expect(store.snapshot().sessions).toEqual([]);
+runRecordStoreContract("memory", async () => createMemoryRecordStore());
+
+describe("memory store faults", () => {
+  it("fails writes with the chosen DOM error name until the fault is cleared", async () => {
+    const s = createMemoryRecordStore();
+    s.setFault((op, store) => (op === "put" && store === "events" ? "QuotaExceededError" : null));
+    const err = await s.put("events", { id: "e", sessionId: "s", start: 1 }).catch((e) => e);
+    expect(err.code).toBe(ERROR_CODES.STORAGE_FULL);
+    expect(storeErrorName(err)).toBe("QuotaExceededError");
+    await s.put("sessions", { id: "a" });
+    s.setFault(null);
+    await s.put("events", { id: "e", sessionId: "s", start: 1 });
+    expect(await s.count("events")).toBe(1);
+  });
+
+  it("rejects unknown stores", async () => {
+    const s = createMemoryRecordStore();
+    await expect(s.get("nope", 1)).rejects.toMatchObject({ code: ERROR_CODES.STORAGE });
   });
 });

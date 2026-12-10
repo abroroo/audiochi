@@ -15,8 +15,10 @@ const ALLOWED = {
   analytics: ["core", "detect"],
   session: ["core", "capture", "detect", "analytics"],
   store: ["core"],
+  clips: ["core", "capture"],
+  sw: [], // inlined into public/sleep-sw.js: no imports at all
 };
-const PURE = ["core", "detect", "analytics", "session", "store"];
+const PURE = ["core", "detect", "analytics", "session", "store", "clips", "sw"];
 const GLOBALS =
   /\b(window|document|navigator|self)\.|\b(indexedDB|AudioContext|localStorage)\b|(performance|Date)\.now/;
 const GLOBAL_EXCEPTIONS = ["core/clock.js"]; // the real clock is the one place that reads time

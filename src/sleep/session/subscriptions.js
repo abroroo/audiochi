@@ -23,6 +23,7 @@ export function subscribeSignals({ platform, bus, signal }) {
     bus.on(EVENTS.STORE_ERROR, (e) =>
       signal(e.error === "QuotaExceededError" ? S.STORAGE_FULL : S.STORAGE_ERROR),
     ),
+    bus.on(EVENTS.STORE_OK, () => signal(S.STORAGE_OK)),
   ];
   return () => offs.forEach((off) => off());
 }

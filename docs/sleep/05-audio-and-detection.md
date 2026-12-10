@@ -166,14 +166,25 @@ Only one class can open at a time per window: the highest active score wins; tie
   `clips.maxSec` (10 s).
 - `policy.js` decides keep or skip before any bytes are written:
   - per-class quota `clips.quota.<class>` (snore 12, cough 6, other 6, alarm 2, breathing 2,
-    talk 0);
-  - `clips.keepTalk` (false) forces the talk quota to 0;
+    talk 4; talk was 0, see D20);
+  - `clips.keepTalk` (false) forces the talk quota to 0 and keeps talk out of review slots too;
   - nightly cap `clips.maxPerNight` (30);
   - score = `meanP × (1 + peakSnrDb / 30)`; when a quota is full, a better clip replaces the
     worst one (the old file is deleted);
   - always reserve `clips.reviewSlots` (4) for low-confidence or high-unknown events, the most
     useful ones to label;
   - the first event of each episode gets a score bonus `clips.episodeBonus` (0.2).
+  - As built (M2): an event is review-eligible when `meanP < clips.reviewMaxP` (0.7) or
+    `unknownShare ≥ clips.reviewMinUnknown` (0.5); review slots rank by
+    `1 − meanP + unknownShare` and are tried first, then the class pool. Class clips share
+    `maxPerNight − reviewSlots`; when that cap is hit a better clip replaces the worst class
+    clip. Slots are reserved at decision time (writes are async) and given back if the write
+    fails.
+  - As built (M2): the clip ring lives in `clips/clipCapture.js` (Int16, `preRollSec + maxSec +
+    clips.ringSlackSec` seconds), fed from the same 100 ms blocks as the pipeline. A clip is
+    copied out as soon as its samples exist (so a long event still gets its first `maxSec`),
+    and pre-roll never reaches back across a gap in block times. A clip still waiting for
+    post-roll is cut short when audio stops or the next event opens.
 - Encoding: 16 kHz mono 16-bit WAV (`wav.js`), 32 KB/s → ≤ 320 KB per clip, ≤ ~10 MB per night.
   `clips.format` (`"wav"`) leaves room for a later AAC/Opus re-encode.
 
@@ -285,3 +296,15 @@ Keys added while building M1 (same file, `core/config/defaults.js`):
 | `watchdog.flatDbfs` / `checkMs` | −140 / 1000 | dBFS / ms | |
 | `session.lockName` | `audiochi-sleep-session` | — | Web Lock name |
 | `log.capacity` | 2000 | entries | diagnostics ring |
+
+Keys added while building M2 (config version 1.1.0):
+
+| Key | Default | Unit | Notes |
+|---|---|---|---|
+| `clips.quota.talk` | 4 (was 0) | count | used only when `clips.keepTalk` is on (D20) |
+| `clips.reviewMaxP` / `reviewMinUnknown` | 0.7 / 0.5 | — | review-slot eligibility |
+| `clips.ringSlackSec` | 2 | s | clip ring = preRoll + maxSec + slack |
+| `store.maxQueue` | 5000 | records | cap on records re-queued after failed batches |
+| `store.logCapacity` / `logLevel` | 2000 / `"info"` | entries / level | persisted log per session |
+| `store.exportPageSize` | 500 | records | export/import page size |
+| `sw.url` / `sw.scope` | `/sleep-sw.js` / `/sleep` | — | service worker (D22) |

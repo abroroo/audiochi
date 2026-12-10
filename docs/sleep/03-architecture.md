@@ -75,17 +75,26 @@ level meter (per frame RMS) ─▶ minuteAggregator ─▶ bus: minute/closed �
  *     embedding: Float32Array|null, ms: number}>,
  *   terminate(): void }} Classifier */
 
-/** Records storage (IndexedDB today). All methods reject with StoreError. */
+/** Records storage (IndexedDB today; store/memoryStore.js is the in-memory double).
+ *  All methods reject with a SleepError (code storage / storageFull / notFound) whose
+ *  detail.name keeps the DOM error name. */
 /** @typedef {{
  *   open(): Promise<void>, close(): void,
  *   put(store, record): Promise<void>, putMany(store, records): Promise<void>,
  *   get(store, key): Promise<object|undefined>,
  *   query(store, { index, range, limit, reverse }): Promise<object[]>,
+ *   keys(store, { index, range, limit, reverse }): Promise<any[]>,   // primary keys
+ *   count(store, { index, range }): Promise<number>,
  *   delete(store, key): Promise<void>, deleteRange(store, index, range): Promise<number>,
+ *   clear(store): Promise<void>,
+ *   patch(store, key, patch): Promise<object>,   // atomic read-merge-write; notFound if missing
  *   tx(stores, mode, fn): Promise<any> }} RecordStore */
+// `range` is backend-neutral: { only } or { lower, upper, lowerOpen, upperOpen } (store/keys.js).
+// `tx` calls fn(t) synchronously; t has put(store, record) and delete(store, key) only, and
+// the writes commit together or not at all.
 
 /** Blob storage for clips (OPFS today, IndexedDB fallback). */
-/** @typedef {{ write(id, bytes: Uint8Array): Promise<void>,
+/** @typedef {{ backend(): Promise<"opfs"|"idb">, write(id, bytes: Uint8Array): Promise<void>,
  *   read(id): Promise<Blob|null>, remove(id): Promise<void>,
  *   list(): Promise<string[]>, usage(): Promise<number> }} ClipStore */
 ```
@@ -108,7 +117,8 @@ Event types are string constants in `core/events.js`. Payloads are plain objects
 | `minute/closed` | `MinuteRecord` | minuteAggregator |
 | `gap/opened` / `gap/closed` | `GapRecord` | supervisor |
 | `clip/saved` / `clip/skipped` | `{ eventId, clipId? , reason? }` | clipRecorder |
-| `store/error` | `{ op, store, error }` | repos |
+| `store/error` | `{ op, store, error }` (`error` = DOM name, e.g. `QuotaExceededError`) | repos, clip recorder |
+| `store/ok` | `{ op }` | batcher, after a failed batch finally writes (resets the error count) |
 | `log/error` | `{ where, message }` | any |
 
 Rules: the bus never awaits handlers; slow work (storage) is batched by the repos.

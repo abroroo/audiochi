@@ -3,12 +3,12 @@
  * capture. Created lazily at the first arm, kept across pause/resume and recovery (so the noise
  * floor and open episodes survive a short gap), released at the end.
  */
-import { SleepError, ERROR_CODES } from "../core/errors";
 import { createBufferPool } from "../capture/bufferPool";
 import { createPipeline } from "../detect/pipeline";
 import { createMinuteAggregator } from "../analytics/minuteAggregator";
 import { EVENTS } from "../core/events";
 import { SIGNALS as S } from "./names";
+import { loadModel } from "./model";
 
 const TRACK = { mute: S.TRACK_MUTED, unmute: S.TRACK_UNMUTED, ended: S.TRACK_ENDED };
 const CONTEXT = {
@@ -19,42 +19,21 @@ const CONTEXT = {
 
 /**
  * @param {{ deps: any, signal: (type: string, payload?: object) => void,
- *   onLevel: (dbfs: number, at: number) => void }} args
+ *   onLevel: (dbfs: number, at: number) => void, clipsDisabled?: () => boolean }} args
+ *   deps.makeClipRecorder (optional) builds the session's clip recorder
  */
-export function createResources({ deps, signal, onLevel }) {
+export function createResources({ deps, signal, onLevel, clipsDisabled = () => false }) {
   const { config, bus, ids, log } = deps;
   let classifier = null;
   let meta = null;
   let space = null;
   let pipeline = null;
   let capture = null;
+  let clips = null;
 
-  async function loadModel() {
+  async function ensureModel() {
     if (classifier) return meta;
-    classifier = deps.makeClassifier({
-      onFailed: (err) => signal(S.WORKER_FAILED, { code: err?.code }),
-      onRecovered: () => signal(S.WORKER_OK),
-    });
-    meta = await classifier.load({
-      metadataUrl: config.model.metadataUrl,
-      modelDir: config.model.dir,
-      ortWasmPaths: config.worker.ortWasmPaths,
-    });
-    if (meta.sampleRate && meta.sampleRate !== config.capture.modelRate) {
-      throw new SleepError(ERROR_CODES.MODEL_LOAD_FAILED, "model rate differs from capture rate");
-    }
-    if (meta.windowSeconds && meta.windowSeconds !== config.detect.windowSec) {
-      log?.warn(
-        "session",
-        `model window ${meta.windowSeconds}s vs config ${config.detect.windowSec}s`,
-      );
-    }
-    space = deps.loadSpace
-      ? await deps.loadSpace().catch((e) => {
-          log?.warn("session", `no embedding space, talk detection off: ${e.message}`);
-          return null;
-        })
-      : null;
+    ({ classifier, meta, space } = await loadModel({ deps, signal }));
     return meta;
   }
 
@@ -81,6 +60,7 @@ export function createResources({ deps, signal, onLevel }) {
 
   function onBlock(block) {
     if (!pipeline) return;
+    clips?.pushBlock(block.pcm, block.at);
     const dbfs = pipeline.pushBlock(block);
     onLevel(dbfs, block.at);
   }
@@ -100,8 +80,10 @@ export function createResources({ deps, signal, onLevel }) {
   return {
     /** Load the model (once) and build the pipeline for this session. */
     async prepare(sessionId) {
-      await loadModel();
+      await ensureModel();
       ensurePipeline(sessionId);
+      clips = clips || deps.makeClipRecorder?.({ sessionId, isDisabled: clipsDisabled }) || null;
+      await clips?.init();
       return meta;
     },
     openCapture: () => ensureCapture().open(),
@@ -111,7 +93,9 @@ export function createResources({ deps, signal, onLevel }) {
     },
     flushDetection(at, opts) {
       pipeline?.flush(at, opts);
+      clips?.flush();
     },
+    flushClips: () => clips?.flush(),
     lastBlockAt: () => pipeline?.lastBlockAt() ?? null,
     stats: () => ({
       pipeline: pipeline?.stats(),
@@ -125,6 +109,9 @@ export function createResources({ deps, signal, onLevel }) {
         await c?.close();
       } finally {
         c?.dispose?.();
+        const k = clips;
+        clips = null;
+        await k?.dispose().catch((e) => log?.warn("clips", e.message));
         classifier?.terminate();
         classifier = null;
         pipeline = null;

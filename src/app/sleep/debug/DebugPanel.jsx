@@ -1,7 +1,8 @@
 "use client";
 /**
- * M1 debug panel: start/pause/stop a real night with the sleep engine and watch state, level,
- * warnings, gaps, events, episodes and minutes, all held in memory (storage arrives in M2).
+ * Debug panel: start/pause/stop a real night with the sleep engine and watch state, level,
+ * warnings, gaps, events, episodes, minutes and clips as stored in IndexedDB (M2). Shows the
+ * launch-recovery offer ("Continue last night") and exports all records as JSON.
  * Developer tool only; product screens go through src/hooks/sleep (M3).
  */
 import { useEffect, useRef, useState } from "react";
@@ -9,12 +10,24 @@ import { createSleepEngine } from "../../../sleep";
 
 const time = (ms) => (ms ? new Date(ms).toLocaleTimeString() : "—");
 const dur = (a, b) => (b ? `${Math.round((b - a) / 1000)} s` : "open");
+const EMPTY = { sessions: [], gaps: [], events: [], episodes: [], minutes: [], clips: [] };
+
+async function download(engine) {
+  const parts = [];
+  for await (const chunk of engine.data.exportJson()) parts.push(chunk);
+  const url = URL.createObjectURL(new Blob(parts, { type: "application/json" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: "sleep.json" });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export default function DebugPanel() {
   const engineRef = useRef(null);
   const [, setTick] = useState(0);
   const [level, setLevel] = useState(null);
   const [label, setLabel] = useState(null);
+  const [snap, setSnap] = useState(EMPTY);
+  const [launch, setLaunch] = useState(null);
 
   useEffect(() => {
     const engine = createSleepEngine();
@@ -23,8 +36,14 @@ export default function DebugPanel() {
     const refresh = () => {
       if (pending) return;
       pending = true;
-      setTimeout(() => ((pending = false), setTick((t) => t + 1)), 500);
+      setTimeout(() => {
+        pending = false;
+        setTick((t) => t + 1);
+        engine.store.snapshot().then(setSnap, () => {});
+      }, 500);
     };
+    engine.launch().then(setLaunch, (e) => setLaunch({ error: e.message }));
+    refresh();
     const offs = [
       engine.bus.onAny(refresh),
       engine.bus.on("capture/level", (l) => setLevel(l.dbfs)),
@@ -40,7 +59,6 @@ export default function DebugPanel() {
   if (!engine) return <main className="p-6 font-mono text-sm">Loading engine…</main>;
   const { supervisor } = engine;
   const st = supervisor.state();
-  const snap = engine.store.snapshot();
   const btn = "rounded border border-neutral-600 px-3 py-2 min-h-[44px]";
 
   return (
@@ -62,12 +80,27 @@ export default function DebugPanel() {
         <button className={btn} onClick={() => supervisor.stop()}>
           Stop
         </button>
+        {launch?.offer && st.name === "ready" && (
+          <button className={btn} onClick={() => engine.continueNight(launch.offer.sessionId)}>
+            Continue last night
+          </button>
+        )}
+        <button className={btn} onClick={() => download(engine)}>
+          Export JSON
+        </button>
       </div>
       <section>
         <div>
           state: <b>{st.name}</b> since {time(st.since)} {st.failure && `(failed: ${st.failure})`}
         </div>
         <div>session: {st.sessionId || "—"}</div>
+        <div>
+          launch:{" "}
+          {launch?.error ||
+            (launch?.closed?.length
+              ? `closed ${launch.closed.length} killed session(s), stopped at ${time(launch.closed.at(-1).stoppedAt)}${launch.offer ? " (can continue)" : ""}`
+              : "clean")}
+        </div>
         <div>level: {level === null ? "—" : `${level.toFixed(1)} dBFS`}</div>
         <div>
           window:{" "}
@@ -78,7 +111,8 @@ export default function DebugPanel() {
           open gap: {st.gapOpen ? `${st.gapOpen.cause} since ${time(st.gapOpen.start)}` : "none"}
         </div>
         <div>
-          minutes: {snap.minutes.length} · covered{" "}
+          clips: {snap.clips.length} · clips {st.clipsDisabled ? "off" : "on"} · minutes:{" "}
+          {snap.minutes.length} · covered{" "}
           {Math.round(snap.minutes.reduce((s, m) => s + m.coveredSec, 0) / 60)} min
         </div>
       </section>

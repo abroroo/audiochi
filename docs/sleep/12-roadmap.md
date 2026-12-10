@@ -58,6 +58,10 @@ Exit: all simulated scenarios 1–6 pass; debug page records a real night with e
 Exit: a real night on the phone survives a forced reload (resume works), data persists, export
 re-imports into a clean profile with identical summaries.
 
+Status (M2 code): tasks 2.1–2.8 built with tests; scenarios 7 and 8 and the export round-trip
+pass in simulation. The device part of the exit (a real night with a forced reload) is still to
+run on the phones, from `/sleep/debug` (launch shows the "Continue last night" offer).
+
 ## M3 · Night flow and report (first usable version)
 
 | # | Task | Docs |

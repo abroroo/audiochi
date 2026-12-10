@@ -9,11 +9,12 @@ import { EVENTS } from "./events";
  *   data?: any }} LogEntry */
 
 /**
- * @param {{ clock: { now(): number }, capacity: number, bus?: { emit: Function } }} deps
+ * @param {{ clock: { now(): number }, capacity: number, bus?: { emit: Function },
+ *   onEntry?: (entry: LogEntry) => void }} deps  onEntry: persist entries (store/repos/logs)
  * @returns {{ debug: Function, info: Function, warn: Function, error: Function,
  *   entries(): LogEntry[], size(): number }}
  */
-export function createLog({ clock, capacity, bus }) {
+export function createLog({ clock, capacity, bus, onEntry }) {
   if (!(capacity > 0)) throw new RangeError("log capacity must be > 0");
   /** @type {LogEntry[]} */
   const ring = new Array(capacity);
@@ -25,6 +26,7 @@ export function createLog({ clock, capacity, bus }) {
     ring[seq % capacity] = entry;
     seq++;
     if (level === "error" && bus) bus.emit(EVENTS.LOG_ERROR, { where, message });
+    onEntry?.(entry);
     return entry;
   }
 

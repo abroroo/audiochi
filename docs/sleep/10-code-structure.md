@@ -45,6 +45,7 @@ src/sleep/
     keepAwake.video.js     optional hidden-video fallback (flag)
     power.web.js           Battery Status API or null
     persistence.web.js     storage.persist/estimate
+    serviceWorker.web.js   register the /sleep service worker; hold updates during a night
     singleInstance.js      Web Locks + BroadcastChannel fallback
   capture/
     graph.js               build/teardown AudioContext + worklet node
@@ -79,7 +80,8 @@ src/sleep/
     pipeline.js            wires the stages for one window
   clips/
     policy.js              keep/skip/replace decisions
-    clipRecorder.js        pre-roll capture from the clip ring
+    clipCapture.js         the Int16 clip ring and one clip job with pre-roll
+    clipRecorder.js        bus events → policy → WAV → ClipStore + records
     wav.js                 PCM → WAV bytes
   session/
     transitions.js         pure state table: next(state, event)
@@ -98,11 +100,21 @@ src/sleep/
     gaps.js                open/merge/close gap records
     heartbeat.js           periodic lastHeartbeatAt writes
     launchRecovery.js      close or resume orphaned sessions
+    model.js               load the classifier + embedding space for a session
     checks.js              pre-night checklist producing warnings
   store/
+    index.js               createStorage: record store, repos, clip backend, quota, retention
     recordStore.idb.js     IndexedDB RecordStore
+    idbRequest.js          open with migrations, request/tx/cursor promises, key ranges
+    afterMigrations.js     data migrations, once, tracked in meta
+    memoryStore.js         in-memory RecordStore (test double, simulated nights)
+    recordStore.contract.js  RecordStore contract suite (memory + fake-indexeddb)
+    keys.js                IndexedDB key order, key paths, neutral ranges
+    validate.js            minimal record shapes (corrupt records skipped)
     clipStore.opfs.js      OPFS ClipStore
     clipStore.idb.js       IndexedDB blob ClipStore
+    clipBackend.js         OPFS probe, IDB fallback, lazy choice
+    clipStore.contract.js  ClipStore contract suite (fake OPFS, IDB, memory)
     schema.js              store names and indexes
     migrations.js          versioned migrations
     batcher.js             queued, batched writes
@@ -111,8 +123,8 @@ src/sleep/
     exportImport.js        JSON export/import
     zip.js                 store-only zip writer (phase 4)
     repos/
-      sessions.js  events.js  episodes.js  gaps.js  minutes.js
-      clips.js  labels.js  tags.js  settings.js  logs.js
+      index.js  sessions.js  gaps.js  batched.js (events, episodes, minutes)
+      clips.js  settings.js  logs.js  retry.js   (labels.js, tags.js: M3)
   analytics/
     minuteAggregator.js    live per-minute records
     covered.js             covered time and gap merge
@@ -124,13 +136,16 @@ src/sleep/
     bootstrap.js           seeded bootstrap CI
     stats.js               median, quantiles, seeded RNG
     text.js                summary sentence templates
-  store/memoryStore.js     M1 in-memory store (sessions, gaps, bus records); replaced in M2
-  __sim__/                 simulated-night harness: script, world, fake platform, runNight
+  sw/
+    swCore.js              service-worker routing and caching, import-free (inlined by
+                           scripts/build-sw.mjs into public/sleep-sw.js)
+  __sim__/                 simulated-night harness: script, world, fake platform, sim store,
+                           engine (boot/kill on a shared in-memory disk), runNight
   boundaries.test.js       enforces the dependency rules and file-size limits below
   index.js                 createSleepEngine(platformDeps) for the UI
 
 public/worklets/sleep-capture.js   built from scripts/build-worklet.mjs (inlines resampler)
-public/sw.js (or Next-generated)   precache shell, model, wasm; update gating
+public/sleep-sw.js                 built by scripts/build-sw.mjs (gitignored); scope /sleep only
 src/app/sleep/                     page.js, night/[id]/page.js, trends/page.js,
                                    settings/page.js, onboarding/page.js, layout.js
 src/app/manifest.js                PWA manifest
@@ -167,7 +182,12 @@ hooks     ← components
   the pipeline does not import `analytics`: the session creates the minute aggregator and
   injects it. Folder rules in the test: core → core; platform, store → core; capture → core, ml,
   utility; worker → core, ml; detect → core, ml, capture; analytics → core, detect;
-  session → core, capture, detect, analytics.
+  session → core, capture, detect, analytics; clips → core, capture; sw → nothing.
+- As built (M2): the session never imports `clips/` or `store/`: the facade injects
+  `makeClipRecorder`, the repos (`store`), `storage` (open + quota for the checks) and
+  `afterStop` (retention). The store backends take the IndexedDB factory, `IDBKeyRange` and
+  the StorageManager as arguments, so `store/` and `clips/` read no browser globals and are
+  checked as pure folders.
 
 ## Engine facade (`src/sleep/index.js`)
 

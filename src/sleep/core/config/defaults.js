@@ -3,7 +3,7 @@
  * these; it reads the frozen config made by makeConfig. Changing a value means a version bump.
  */
 
-export const CONFIG_VERSION = "1.0.0";
+export const CONFIG_VERSION = "1.1.0";
 
 const eventClass = (onP, offP, minSec, mergeGapSec) => ({ onP, offP, minSec, mergeGapSec });
 
@@ -60,8 +60,11 @@ export const DEFAULTS = {
     postRollSec: 1,
     maxSec: 10,
     maxPerNight: 30,
-    quota: { snore: 12, cough: 6, other: 6, alarm: 2, breathing: 2, talk: 0 },
+    quota: { snore: 12, cough: 6, other: 6, alarm: 2, breathing: 2, talk: 4 },
     reviewSlots: 4,
+    reviewMaxP: 0.7,
+    reviewMinUnknown: 0.5,
+    ringSlackSec: 2,
     episodeBonus: 0.2,
     keepTalk: false,
     format: "wav",
@@ -92,7 +95,12 @@ export const DEFAULTS = {
     maxConsecutiveErrors: 5,
     minFreeMb: 200,
     noClipsBelowMb: 50,
+    maxQueue: 5000,
+    logCapacity: 2000,
+    logLevel: "info",
+    exportPageSize: 500,
   },
+  sw: { url: "/sleep-sw.js", scope: "/sleep" },
   report: { lowCoveragePct: 80, floorShiftDb: 15 },
   analytics: { napStartHour: 10, napEndHour: 18 },
   trends: {

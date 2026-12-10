@@ -36,13 +36,10 @@ export function createSupervisor(input) {
 
   const signal = (type, payload = {}) => dispatch({ ...payload, type });
   const isActive = () => ACTIVE_STATES.includes(name);
-  const write = (gap) => {
-    try {
-      store.gaps.put(gap);
-    } catch (err) {
-      reportStoreError(bus, "gap", "gaps", err);
-    }
-  };
+  const write = (gap) =>
+    Promise.resolve()
+      .then(() => store.gaps.put(gap))
+      .catch((err) => reportStoreError(bus, "gap", "gaps", err));
   const gaps = createGaps({ ids, bus, write });
   const watchdog = createWatchdog({ clock, config, onSignal: onWatchdog });
   const heartbeat = createHeartbeat({
@@ -54,6 +51,7 @@ export function createSupervisor(input) {
   const resources = createResources({
     deps,
     signal,
+    clipsDisabled: () => core.clipsDisabled,
     onLevel: (dbfs, at) => watchdog.frame(dbfs, at),
   });
   const timers = createSessionTimers({ clock, config, signal });
@@ -122,6 +120,7 @@ export function createSupervisor(input) {
     pause: () => signal(S.PAUSE),
     resume: () => signal(S.RESUME),
     stop: () => signal(S.STOP),
+    sessionId: () => session?.id ?? null,
     /** Inject a platform signal (tests, debug page). */
     signal,
     state: () => ({

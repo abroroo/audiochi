@@ -39,6 +39,13 @@ New dev dependencies: `fake-indexeddb`, `fast-check`.
 - Event builder: events never overlap within a class; each event ≥ `minSec`; total event time ≤
   active window time; feeding the same windows in one call or in pieces gives the same events.
 - Gap merge: merged gaps are disjoint and sorted; covered time + gap time = session time.
+
+As built (M2): contract suites are `store/recordStore.contract.js` (memory store and
+fake-indexeddb) and `store/clipStore.contract.js` (fake OPFS in `store/__fixtures__/`,
+IndexedDB blobs, memory blobs). Scenarios 7 and 8 are in `__sim__/storage.test.js`; the
+export round-trip (`store/exportImport.test.js`) records a simulated night, imports it into a
+clean fake-indexeddb profile and compares per-night summaries. Scenarios 9 (DST hourly rows,
+needs M3 analytics) and 10 (fan, detection only) are not part of M2.
 - Hysteresis: no event opens below `onP`; none stays open past `offP` + merge gap.
 
 ## Performance tests (Node, run in CI with loose bounds)

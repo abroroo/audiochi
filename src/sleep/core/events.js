@@ -17,6 +17,7 @@ export const EVENTS = Object.freeze({
   CLIP_SAVED: "clip/saved",
   CLIP_SKIPPED: "clip/skipped",
   STORE_ERROR: "store/error",
+  STORE_OK: "store/ok",
   LOG_ERROR: "log/error",
 });
 

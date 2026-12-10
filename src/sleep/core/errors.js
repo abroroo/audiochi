@@ -14,6 +14,10 @@ export const ERROR_CODES = Object.freeze({
   WORKER_TERMINATED: "workerTerminated",
   STORAGE: "storage",
   STORAGE_FULL: "storageFull",
+  STORAGE_BLOCKED: "storageBlocked",
+  NOT_FOUND: "notFound",
+  IMPORT_INVALID: "importInvalid",
+  IMPORT_TOO_NEW: "importTooNew",
   OTHER_INSTANCE: "otherInstance",
   INVALID_CONFIG: "invalidConfig",
   INVALID_MESSAGE: "invalidMessage",
@@ -56,4 +60,24 @@ export function micErrorCode(err) {
   if (name === "NotAllowedError" || name === "SecurityError") return ERROR_CODES.PERMISSION_DENIED;
   if (name === "NotFoundError" || name === "OverconstrainedError") return ERROR_CODES.NO_INPUT;
   return ERROR_CODES.CAPTURE_FAILED;
+}
+
+/**
+ * Wrap a storage failure (DOMException or other) into a SleepError that keeps the DOM name in
+ * `detail.name`, so "store/error" can tell a full disk (QuotaExceededError) from other faults.
+ * @param {unknown} err
+ * @param {{ op: string, store: string }} where
+ * @returns {SleepError}
+ */
+export function toStoreError(err, { op, store }) {
+  if (err instanceof SleepError) return err;
+  const name = (err && typeof err === "object" && err.name) || "Error";
+  const code = name === "QuotaExceededError" ? ERROR_CODES.STORAGE_FULL : ERROR_CODES.STORAGE;
+  const message = err instanceof Error ? err.message : String(err);
+  return new SleepError(code, `${op} ${store}: ${message}`, { cause: err, detail: { name } });
+}
+
+/** DOM-style name of a storage error ("QuotaExceededError", ...), for "store/error" payloads. */
+export function storeErrorName(err) {
+  return err?.detail?.name || err?.name || String(err);
 }

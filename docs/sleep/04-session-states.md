@@ -51,6 +51,7 @@ createSupervisor(deps) → {
 | `WORKER_FAILED`, `WORKER_OK` | worker client |
 | `RECOVERED`, `RECOVERY_FAILED` | recovery effect |
 | `STORAGE_FULL`, `STORAGE_ERROR` | repos via bus `store/error` |
+| `STORAGE_OK` | batcher via bus `store/ok` (M2) |
 | `POWER_CHANGED {charging, level}` | `power` adapter |
 | `PLANNED_END`, `MAX_DURATION` | timers |
 | `DRAINED` | stopping effect |
@@ -93,6 +94,7 @@ As built in M1 (`session/rowsLifecycle.js`, `session/rowsFaults.js`), the table 
 | `recording` | `VISIBLE` | `recording` | retry the wake lock |
 | `recovering` | `RECOVERED` while the worker is down | `recording` | close the audio gap, open a `model` gap |
 | `arming` | `STORAGE_ERROR` ×N | `arming` | warning only; stopping needs a running session |
+| any active | `STORAGE_OK` | same | reset the consecutive storage-error count (M2: without it, five transient errors spread over a night would stop it) |
 
 - Gap causes: `WATCHDOG_NO_FRAMES` → `hidden` when the page is hidden, else `unknown`;
   `WATCHDOG_FLAT` → `muted`; context events → `suspended`.
@@ -153,11 +155,24 @@ have advanced the same way as wall time, so the missed span is recorded as a gap
 - On every app launch, `session/launchRecovery.js` looks for sessions with
   `status ∈ {"arming","recording"}`:
   - Close it: `end = lastHeartbeatAt`, `endReason: "killed"`, close open gaps at that time.
-  - If `now − lastHeartbeatAt < session.resumeWindowMin` (default 90) and the local time is
-    before `session.morningHour` (default 06:00), offer **"Continue last night"**: re-open the same
-    session with a gap `killed` from `lastHeartbeatAt` to now.
+  - If `now − lastHeartbeatAt < session.resumeWindowMin` (default 90) and it is before
+    `session.morningHour` (default 06:00) **on the morning after the session's `nightOf`**, in the
+    session's zone, offer **"Continue last night"**: re-open the same session with a gap `killed`
+    from `lastHeartbeatAt` to now. (Changed in M2, D21: "local hour before 06:00" alone would
+    refuse a kill at 23:30 relaunched at 23:40.)
+  - Only the newest session can be offered. The offer is derived from the newest session record
+    (closed, `endReason: "killed"`), so a second scan (reload, React dev double effects) still
+    shows it.
   - Otherwise show the report with a note "recording stopped unexpectedly at 03:12".
-- Open events whose end was never written are closed at their last update time.
+- Open events whose end was never written are closed at their last update time. (As built:
+  events are written only when they close, so an open event dies with the page; its audio time
+  is inside the killed gap or the lost last batch.)
+- As built (M2): `session/launchRecovery.js` has `scan()` and `resume(sessionId)`; the engine
+  facade runs `scan()` in `launch()` and `continueNight(id)` = `resume` then
+  `supervisor.start({ continueSession: record })` from `ready`. The supervisor arms the existing
+  record instead of creating one; a failed re-arm closes it again instead of deleting it. The
+  clip policy is re-seeded from the session's saved clips. Up to one batch (`store.batchMs`)
+  and the open minute are lost with a killed page.
 
 ## Single instance
 

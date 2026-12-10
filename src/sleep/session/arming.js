@@ -23,11 +23,14 @@ export function createLifecycleEffects(core, { save, lastGood }) {
       throw new SleepError(ERROR_CODES.OTHER_INSTANCE, "another window is recording");
     }
     core.options = options;
+    core.clipsDisabled = !!core.clipsOffTonight;
     const info = platform.info();
-    const rec = makeSessionRecord({ ids, now: clock.now(), config, info, options });
+    const rec =
+      options.continueSession ||
+      makeSessionRecord({ ids, now: clock.now(), config, info, options });
     core.setSession(rec);
     gaps.setSession(rec.id);
-    await store.sessions.create(rec);
+    if (!options.continueSession) await store.sessions.create(rec);
     const meta = await resources.prepare(rec.id);
     await update("modelVersion", { modelVersion: meta.version || meta.model || "" });
   }
@@ -72,9 +75,11 @@ export function createLifecycleEffects(core, { save, lastGood }) {
       resources.flushDetection(lastGood(), { final: true });
       gaps.close(clock.now());
       await resources.stopCapture().catch((e) => log.warn("drain", e.message));
+      resources.flushClips();
+      await store.flush?.();
       const end = clock.now();
       const short = end - core.session().start < config.session.minMinutes * 60000;
-      await update("end", { end, endReason, flags: { short } });
+      await update("end", { end, endReason, flags: { ...core.session().flags, short } });
       core.signal(S.DRAINED);
     },
 
@@ -83,6 +88,11 @@ export function createLifecycleEffects(core, { save, lastGood }) {
       watchdog.stop();
       await update("close", { status: "closed" });
       await release();
+      try {
+        await deps.afterStop?.(core.session()); // retention, summary (M3)
+      } catch (e) {
+        log.warn("afterStop", e?.message);
+      }
     },
 
     release,

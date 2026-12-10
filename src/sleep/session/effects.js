@@ -4,13 +4,14 @@
  * Store failures are published as "store/error", never swallowed.
  */
 import { EVENTS } from "../core/events";
+import { storeErrorName } from "../core/errors";
 import { runChecks } from "./checks";
 import { createLifecycleEffects } from "./arming";
 import { EFFECTS as E, SIGNALS as S } from "./names";
 
 /** Publish a storage failure on the bus (the supervisor turns it into STORAGE_* signals). */
 export function reportStoreError(bus, op, store, err) {
-  bus.emit(EVENTS.STORE_ERROR, { op, store, error: err?.name || String(err) });
+  bus.emit(EVENTS.STORE_ERROR, { op, store, error: storeErrorName(err) });
 }
 
 /** @param {any} core supervisor internals (see supervisor.js) */
@@ -50,7 +51,8 @@ export function createEffects(core) {
   }
 
   async function checks() {
-    const r = await runChecks({ platform });
+    const r = await runChecks({ platform, storage: deps.storage });
+    core.clipsOffTonight = !!r.clipsOff;
     if (r.ok) core.signal(S.CHECKS_DONE, { warnings: r.warnings });
     else core.signal(S.CHECKS_FAILED, { code: r.code });
   }
@@ -66,7 +68,11 @@ export function createEffects(core) {
     [E.START_WATCHDOG]: () => watchdog.start(),
     [E.STOP_WATCHDOG]: () => watchdog.stop(),
     [E.START_TIMERS]: () => timers.startNight(core.options),
-    [E.DELETE_SESSION]: () => save("delete", () => store.sessions.remove(sessionId())),
+    // A continued (relaunched) night failing to re-arm is closed again, never deleted.
+    [E.DELETE_SESSION]: () =>
+      core.options.continueSession
+        ? save("close", () => store.sessions.update(sessionId(), { status: "closed" }))
+        : save("delete", () => store.sessions.remove(sessionId())),
     [E.RELEASE_ALL]: life.release,
     [E.OPEN_GAP]: ({ cause, detail }) => gaps.open(cause, lastGood(), detail),
     [E.CLOSE_GAP]: ({ cause }) => gaps.close(clock.now(), { cause }),

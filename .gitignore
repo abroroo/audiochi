@@ -40,3 +40,6 @@ next-env.d.ts
 
 # onnxruntime-web wasm copied by scripts/copy-ort-wasm.mjs (sleep engine loads it from our origin)
 /public/ort/
+
+# sleep-logger service worker built by scripts/build-sw.mjs (its version hashes public/ort)
+/public/sleep-sw.js

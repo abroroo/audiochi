@@ -62,7 +62,9 @@ knows store names.
  *   snoreBandSec: { quiet, light, loud, veryLoud } }} MinuteRecord */
 
 /** @typedef {{ id, sessionId, eventId, start, durationSec, bytes, format: "wav",
- *   backend: "opfs"|"idb", starred: boolean, expiresAt: number|null }} ClipRecord */
+ *   backend: "opfs"|"idb", starred: boolean, expiresAt: number|null,
+ *   cls: string, score: number, slot: "class"|"review" }} ClipRecord */
+// cls, score and slot (added in M2) let the clip policy be restored after a relaunch.
 
 /** @typedef {{ eventId, sessionId, cls, verdict: "me"|"partner"|"notThis",
  *   relabel: string|null, embedding64: number[]|null, at: number }} LabelRecord */
@@ -95,6 +97,16 @@ Several sessions can share a `nightOf` (a restart, a nap); reports group them (0
 - On write failure: retry once; then publish `store/error`. `QuotaExceededError` publishes
   `STORAGE_FULL`. Errors are never swallowed (the existing `saveSounds` does swallow them; the
   sleep repos must not).
+- As built (M2, `store/batcher.js`): a record queued twice (an episode updated again) is
+  written once. A failed batch goes back on the queue (capped at `store.maxQueue`, oldest
+  dropped with a log entry) and is retried at the next tick; the first success after a failure
+  publishes `store/ok`. Immediate writes (sessions, gaps, clips) retry once and then reject to
+  their caller, which publishes `store/error` (so nothing is reported twice). Reads through the
+  batched repos flush first.
+- Persisted logs: entries at or above `store.logLevel`, batched, key
+  `[sessionId, at × 1000 + seq mod 1000]` (time-ordered and unique across a relaunch, when the
+  in-memory log restarts its seq). Retention trims each session to `store.logCapacity`.
+- Reads skip records with a bad shape (`store/validate.js`) and log how many (09).
 
 ## Migrations (`store/migrations.js`)
 
@@ -108,7 +120,11 @@ export const MIGRATIONS = [ /* v1: create all stores and indexes */ ];
 - `after` runs once after open for data changes, tracked in `meta.migrationsDone`.
 - Migrations are append-only and tested with a fixture database per version ([11](11-testing.md)).
 - `onversionchange` in another tab: close the connection and show "Updated in another window,
-  reload". A blocked upgrade shows the same message.
+  reload". A blocked upgrade shows the same message. (As built: the engine publishes a
+  `session/warning` `storageUpdated` with detail `versionchange` or `blocked`.)
+- As built: `schemaFromMigrations()` replays the migrations against a recording fake database,
+  so the memory store always has exactly the IndexedDB schema. `meta` holds `schemaVersion` and
+  `migrationsDone`.
 
 ## Retention (`store/retention.js`)
 
@@ -119,6 +135,7 @@ Runs at `stopped` and at app launch (idle):
    `clipId = null`).
 4. Minutes, events, episodes, gaps, labels and sessions are kept forever unless the user deletes
    a night or all data. `retention.recordDays` (null = forever) exists for later.
+5. Trim each session's persisted log to `store.logCapacity` entries (added in M2).
 
 ## Size estimates
 
@@ -131,10 +148,12 @@ Runs at `stopped` and at app launch (idle):
 
 Records for a year fit easily in every platform's quota; clips need the cap.
 
-## Quota and persistence (`store/quota.js`, `platform/persistence.js`)
+## Quota and persistence (`store/quota.js`, `platform/persistence.web.js`)
 
 - At first install and each `checking`: call `navigator.storage.persist()` once (store the
-  answer in `settings`), then `estimate()`.
+  answer in `settings`), then `estimate()`. (As built: settings keys `storage.persistAsked`
+  and `storage.persisted`; checks warn `notPersisted`, `storageLow`, `storageNoClips`; a
+  database that will not open fails the checks with code `storage`.)
 - `checking` warns when free space < `store.minFreeMb` (200) and disables clips for the night
   when < `store.noClipsBelowMb` (50).
 - Settings show usage, quota and whether storage is persistent, with a link to export.
@@ -149,4 +168,8 @@ Records for a year fit easily in every platform's quota; clips need the cap.
 - Delivered with the Web Share API (files) where available, else a download link.
 - Import: validate `format` and `formatVersion`; run record-level migrations if older; skip
   records whose `id` already exists; report counts imported / skipped / invalid.
+- As built (M2): export pages through each store in key order (`store.exportPageSize`) and is
+  an async generator of string pieces. Clips are not in the JSON export, so imported events get
+  `clipId: null`. Duplicates inside one file are skipped like existing ids. A newer
+  `formatVersion` is refused with code `importTooNew`.
 - A weekly reminder to export appears in the report footer if `storage.persisted` is false.
