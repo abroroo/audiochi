@@ -16,6 +16,7 @@
 - Client React files start with `"use client"`. Hooks use default exports, as in the repo.
 - Errors: typed errors (`SleepError` with `code`) from `core/errors.js`; never swallow, always
   publish `log/error` or `store/error`.
+- Formatting: `src/sleep/.prettierrc.json` (`printWidth: 100`).
 - Next 16 has breaking changes (see `AGENTS.md`): read the bundled docs in
   `node_modules/next/dist/docs/` before writing routes, manifest or service-worker code.
 
@@ -39,6 +40,7 @@ src/sleep/
     index.js               picks adapters once
     capabilities.js        feature detection
     captureSource.web.js   getUserMedia wrapper with track/device events
+    lifecycle.web.js       visibility/pageshow/pagehide as supervisor signals
     keepAwake.web.js       Screen Wake Lock + re-acquire
     keepAwake.video.js     optional hidden-video fallback (flag)
     power.web.js           Battery Status API or null
@@ -50,10 +52,14 @@ src/sleep/
     ringBuffer.js          fixed TypedArray ring
     bufferPool.js          reusable transferable buffers
     levelMeter.js          per-block dBFS, throttled bus updates
+    capture.js             owns stream + graph for a session; stamps blocks; recover()
   worker/
     protocol.js            message types and shapes
     client.js              classify() with timeout, latest-wins, restart
     inference.worker.js    ORT session, log-mel, logits + embedding
+    handler.js             the worker's logic without the worker (testable)
+    loader.js              start one worker and wait for its model
+    spawn.js               `new Worker(new URL(...))` (bundler syntax, kept out of tests)
   detect/
     noiseFloor.js          rolling percentile via histograms
     histogram.js           fixed-bin histogram helpers
@@ -66,6 +72,10 @@ src/sleep/
     episodes.js            snore episodes and periodicity
     bands.js               loudness band from SNR
     feedback.js            prototype suppression (phase 5)
+    onsets.js              breath-level onsets (snore periodicity)
+    windower.js            model ring, hop cadence by samples, gate, pooled window copy
+    windowQueue.js         keeps async model results in window order
+    eventStage.js          events → episodes, ids, bus events
     pipeline.js            wires the stages for one window
   clips/
     policy.js              keep/skip/replace decisions
@@ -74,6 +84,15 @@ src/sleep/
   session/
     transitions.js         pure state table: next(state, event)
     effects.js             effect runners (open capture, acquire lock, …)
+    names.js               states, signals, effect types
+    rowsLifecycle.js       transition rows: checks, arming, pause, stop
+    rowsFaults.js          transition rows: audio loss, worker, wake, recovery, storage, power
+    rowHelpers.js          effect builders, backoff
+    arming.js              arm / recover / drain / finalize effects
+    resources.js           classifier + pipeline + capture for one session
+    timers.js              named timers (retry, wake, planned end, max duration)
+    subscriptions.js       platform/bus notifications → signals
+    sessionRecord.js       SessionRecord + nightOf
     supervisor.js          runs the machine, owns resources
     watchdog.js            frames, flat signal, clock jump checks
     gaps.js                open/merge/close gap records
@@ -105,6 +124,9 @@ src/sleep/
     bootstrap.js           seeded bootstrap CI
     stats.js               median, quantiles, seeded RNG
     text.js                summary sentence templates
+  store/memoryStore.js     M1 in-memory store (sessions, gaps, bus records); replaced in M2
+  __sim__/                 simulated-night harness: script, world, fake platform, runNight
+  boundaries.test.js       enforces the dependency rules and file-size limits below
   index.js                 createSleepEngine(platformDeps) for the UI
 
 public/worklets/sleep-capture.js   built from scripts/build-worklet.mjs (inlines resampler)
@@ -137,8 +159,15 @@ hooks     ← components
 - Only `platform/`, `store/*.idb.js`, `store/clipStore.opfs.js`, `capture/graph.js` and the
   worker touch browser globals.
 - Components never import from `src/sleep/` directly: only from `src/hooks/sleep/`.
-- A lint rule (`no-restricted-imports`) enforces the boundaries. The repo has no ESLint config
-  today, so M1 adds a flat `eslint.config.mjs` scoped to the sleep folders.
+- As built (M1): `src/sleep/boundaries.test.js` enforces the boundaries in Jest instead of an
+  ESLint rule (the repo has no ESLint, and Next 16 no longer ships `next lint`). It also checks
+  the 150-line / 100-character limits and that pure folders read no browser globals.
+- Refinements found while building: `detect` may import the pure capture helpers
+  (`ringBuffer`, `levelMeter`); `analytics` imports pure detect helpers (`histogram`, `bands`);
+  the pipeline does not import `analytics`: the session creates the minute aggregator and
+  injects it. Folder rules in the test: core → core; platform, store → core; capture → core, ml,
+  utility; worker → core, ml; detect → core, ml, capture; analytics → core, detect;
+  session → core, capture, detect, analytics.
 
 ## Engine facade (`src/sleep/index.js`)
 

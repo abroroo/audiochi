@@ -1,0 +1,46 @@
+/**
+ * Picks the web adapters once, at startup, and hands them down. No other engine module checks
+ * the platform. A Capacitor build would replace captureSource and keepAwake here, nothing else.
+ */
+import { detectCapabilities } from "./capabilities";
+import { createWebCaptureSource } from "./captureSource.web";
+import { createWebKeepAwake } from "./keepAwake.web";
+import { createWebPower } from "./power.web";
+import { createWebLifecycle } from "./lifecycle.web";
+import { createSingleInstance } from "./singleInstance";
+
+/**
+ * @param {{ config: any, clock: any, g?: any }} deps  g = host global (window)
+ */
+export function createWebPlatform({ config, clock, g = globalThis }) {
+  const nav = g.navigator;
+  const capabilities = detectCapabilities(g);
+  return {
+    capabilities,
+    info: () => ({
+      ua: nav.userAgent,
+      standalone: capabilities.has.standalone,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }),
+    async micPermission() {
+      if (!capabilities.has.permissions) return "unknown";
+      const status = await nav.permissions.query({ name: "microphone" });
+      return status.state;
+    },
+    captureSource: createWebCaptureSource({ mediaDevices: nav.mediaDevices }),
+    keepAwake: createWebKeepAwake({ nav }),
+    power: createWebPower({ nav }),
+    lifecycle: createWebLifecycle({ doc: g.document, win: g }),
+    singleInstance: createSingleInstance({
+      name: config.session.lockName,
+      locks: capabilities.has.locks ? nav.locks : null,
+      BroadcastChannelImpl: capabilities.has.broadcastChannel ? g.BroadcastChannel : null,
+      clock,
+    }),
+    audio: {
+      AudioContextImpl: g.AudioContext || g.webkitAudioContext,
+      AudioWorkletNodeImpl: g.AudioWorkletNode,
+    },
+    fetchImpl: (url, init) => g.fetch(url, init),
+  };
+}

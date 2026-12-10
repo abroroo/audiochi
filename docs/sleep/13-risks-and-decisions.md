@@ -49,6 +49,10 @@ Short ADR entries. New decisions are appended; superseded ones are marked, not d
 | D13 | Talk clips off by default | Keep all clips | Privacy of the sleeper and partner |
 | D14 | Config versioned and stored per session | Constants in code | Thresholds will change; reports must say which rules applied |
 | D15 | M0 spike before UI | Build the full app first | Platform survival is the biggest unknown (R1, R2) |
+| D16 | Snore periodicity from 100 ms breath onsets inside snore events | Event onsets | 2-s windows at 1-s hop merge snores 3 s apart into one event; onsets keep the period measurable (M1) |
+| D17 | Centred median smoother (detection runs one window behind) | Trailing median | Onsets land on the right window instead of one hop late (M1) |
+| D18 | Dependency rules enforced by a Jest test | ESLint `no-restricted-imports` | Repo has no ESLint; Next 16 dropped `next lint` (M1) |
+| D19 | ORT wasm copied to `public/ort/` at predev/prebuild, gitignored | Commit 15 MB wasm; CDN | Same origin for offline nights without bloating git (M1) |
 
 ## Open questions for Adam
 

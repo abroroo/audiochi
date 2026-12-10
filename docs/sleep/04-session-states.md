@@ -83,6 +83,23 @@ createSupervisor(deps) → {
 
 Unlisted event/state pairs are ignored and logged at debug level.
 
+As built in M1 (`session/rowsLifecycle.js`, `session/rowsFaults.js`), the table also has:
+
+| From | Event | To | Effects |
+|---|---|---|---|
+| `arming` (resuming after pause) | `ARM_FAILED` | `interrupted` | warning `resumeFailed`; schedule retry. The session is kept; only a first arm goes to `failed` |
+| `recording` | audio-loss events | `interrupted` | also schedules the first retry (`RETRY` after `recovery.backoffMs`): the "backoff timer" needs a start |
+| `interrupted` | `RETRY` | `recovering` | the backoff timer's signal |
+| `recording` | `VISIBLE` | `recording` | retry the wake lock |
+| `recovering` | `RECOVERED` while the worker is down | `recording` | close the audio gap, open a `model` gap |
+| `arming` | `STORAGE_ERROR` ×N | `arming` | warning only; stopping needs a running session |
+
+- Gap causes: `WATCHDOG_NO_FRAMES` → `hidden` when the page is hidden, else `unknown`;
+  `WATCHDOG_FLAT` → `muted`; context events → `suspended`.
+- The worker client restarts the worker itself (`worker.restartBackoffMs`); the table only opens
+  and closes the `model` gap on `WORKER_FAILED` / `WORKER_OK`.
+- The watchdog's clock-jump check writes a closed `suspended` gap directly (no state change).
+
 ## Diagram
 
 ```

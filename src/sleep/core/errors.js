@@ -1,0 +1,59 @@
+/**
+ * Typed errors. Every failure carries a stable `code` so the supervisor and the UI can react to
+ * the cause (permission denied vs no model vs storage) without parsing messages.
+ */
+
+export const ERROR_CODES = Object.freeze({
+  UNSUPPORTED: "unsupported",
+  PERMISSION_DENIED: "permissionDenied",
+  NO_INPUT: "noInput",
+  CAPTURE_FAILED: "captureFailed",
+  MODEL_LOAD_FAILED: "modelLoadFailed",
+  WORKER_TIMEOUT: "workerTimeout",
+  WORKER_CRASHED: "workerCrashed",
+  WORKER_TERMINATED: "workerTerminated",
+  STORAGE: "storage",
+  STORAGE_FULL: "storageFull",
+  OTHER_INSTANCE: "otherInstance",
+  INVALID_CONFIG: "invalidConfig",
+  INVALID_MESSAGE: "invalidMessage",
+});
+
+export class SleepError extends Error {
+  /**
+   * @param {string} code one of ERROR_CODES
+   * @param {string} [message]
+   * @param {{ cause?: unknown, detail?: any }} [extra]
+   */
+  constructor(code, message = code, { cause, detail } = {}) {
+    super(message);
+    this.name = "SleepError";
+    this.code = code;
+    if (cause !== undefined) this.cause = cause;
+    if (detail !== undefined) this.detail = detail;
+  }
+}
+
+/**
+ * Wrap anything thrown into a SleepError, keeping an existing code.
+ * @param {unknown} err
+ * @param {string} fallbackCode
+ * @returns {SleepError}
+ */
+export function toSleepError(err, fallbackCode) {
+  if (err instanceof SleepError) return err;
+  const message = err instanceof Error ? err.message : String(err);
+  return new SleepError(fallbackCode, message, { cause: err });
+}
+
+/**
+ * Map a getUserMedia DOMException name to an error code.
+ * @param {unknown} err
+ * @returns {string}
+ */
+export function micErrorCode(err) {
+  const name = err && typeof err === "object" ? err.name : "";
+  if (name === "NotAllowedError" || name === "SecurityError") return ERROR_CODES.PERMISSION_DENIED;
+  if (name === "NotFoundError" || name === "OverconstrainedError") return ERROR_CODES.NO_INPUT;
+  return ERROR_CODES.CAPTURE_FAILED;
+}

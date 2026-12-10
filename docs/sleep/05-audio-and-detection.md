@@ -22,8 +22,10 @@ AudioWorkletNode "sleep-capture"  (public/worklets/sleep-capture.js)
   worklet in `processorOptions`. It is stored on the session as `deviceRate` and in the log on
   change (Bluetooth route changes can alter it).
 - The resampler is a copy of `src/ml/resample.js` inlined into the worklet file by a tiny build
-  step (`scripts/build-worklet.mjs`), because worklet module imports are not reliable on all
-  browsers. A unit test checks both copies give identical output.
+  step (`scripts/build-worklet.mjs`, template `scripts/sleep-capture.template.js`), because
+  worklet module imports are not reliable on all browsers. A unit test checks both copies give
+  identical output and that the built file is up to date. `npm run sleep:assets` (run by
+  `predev`/`prebuild`) rebuilds it and copies the ORT wasm into `public/ort/` (gitignored).
 - `seq` numbers let the main thread detect dropped blocks (`stats.blocksDropped`).
 
 ## Ring buffers (`capture/ringBuffer.js`)
@@ -92,10 +94,17 @@ of mapped probabilities.
 
 The map is data, so adding "sneeze" or "dog" later is a config change plus a version bump.
 
+As built (M1): when the speech check fires (`labels.talkFromSpeech`), the unmapped mass ("other")
+moves to `talk`; an unknown window without a confident bedroom class scores `other = 1`. The
+speech check needs the projected embedding, so it runs for every *classified* window (not
+every window: gated quiet windows are never projected).
+
 ### 5. Smoothing (`detect/smoother.js`)
 
 Per class, the median of the last `detect.smooth.size` (3) window scores. Quiet (gated) windows
-count as score 0, so events end when the sound stops.
+count as score 0, so events end when the sound stops. The median is centred: its output
+describes the middle window, so detection runs `(size − 1) / 2` windows behind the newest one
+and onsets are not shifted late. Skipped windows (model busy or down) repeat the last scores.
 
 ### 6. Hysteresis (`detect/hysteresis.js`)
 
@@ -114,14 +123,25 @@ Only one class can open at a time per window: the highest active score wins; tie
 - Loudness band from `peakSnrDb` with `events.bandsSnrDb` = [10, 20, 30] →
   `quiet | light | loud | veryLoud`.
 
-### 8. Episodes (`detect/episodes.js`)
+### 8. Episodes (`detect/episodes.js`, `detect/onsets.js`)
 
-- Snore events group into an episode when at least `episodes.minEvents` (3) onsets fall within
-  `episodes.windowSec` (60).
-- Periodicity: median inter-onset interval between `episodes.periodMinSec` (2) and
-  `episodes.periodMaxSec` (8) → `regular: true`. Breathing-rate spacing is the best single
-  filter against fans and one-off noises.
-- An episode closes after `episodes.closeAfterSec` (120) without a snore event.
+- **Changed in M1.** A 2-s window with a 1-s hop cannot separate snores 3 s apart: the windows
+  overlap, the median filter fills single quiet windows, and a whole snore train becomes one
+  long event (split only by `events.maxSec`). Episode grouping and periodicity therefore use
+  **breath onsets**, not event onsets: `onsets.js` marks a 100 ms block whose level rises
+  `detect.onset.riseDb` (6) over the floor after having fallen below `fallDb` (3), at most one
+  per `minIntervalSec` (1). Onsets heard while a snore event is active are snore onsets.
+- An episode opens when at least `episodes.minEvents` (3) snore onsets fall within
+  `episodes.windowSec` (60). Episodes are fed live (window by window), so an episode inside one
+  long event opens within seconds, not when the event closes.
+- Periodicity: median inter-onset interval (gaps longer than `windowSec` ignored) between
+  `episodes.periodMinSec` (2) and `episodes.periodMaxSec` (8) → `regular: true`.
+  Breathing-rate spacing is the best single filter against fans and one-off noises.
+- An episode closes after `episodes.closeAfterSec` (120) without snoring (an active snore
+  window counts as snoring).
+- A snore event gets `episodeId` when it closes while the episode is open. Events that came
+  before the episode opened (the first 1–2 separate snores) keep `episodeId: null`; analytics
+  should use time overlap with episodes, not only the id.
 - With `metrics.snoreRequiresEpisode` (true), snore seconds outside any episode are kept as
   events but excluded from `snoreMinutesPerHour`.
 
@@ -163,7 +183,11 @@ Runs live during the night (cheap) and emits `minute/closed` each wall-clock min
 `floorDb, leqDb, l10Db, maxDb, coveredSec, windows, windowsClassified, windowsUnknown,
 windowsSkipped, secondsByClass {snore, cough, talk, breathing, alarm, other},
 eventsByClass, snoreBandSec {quiet, light, loud, veryLoud}`.
-Leq is the energy mean of block levels; L10 from a per-minute histogram.
+Leq is the energy mean of block levels; L10 from a per-minute histogram. `coveredSec` counts
+blocks that arrived, so gap time is excluded by construction. `secondsByClass` and
+`snoreBandSec` add `detect.hopSec` per window whose hysteresis winner is that class (window
+level, not event extents), and `eventsByClass` counts event onsets. The aggregator is created
+by the session and injected into the pipeline.
 
 ## Parameter table (defaults, all in `core/config/defaults.js`)
 
@@ -241,3 +265,23 @@ Leq is the energy mean of block levels; L10 from a per-minute histogram.
 | `platform.videoKeepAwake` | false | — | old-iOS fallback flag |
 | `ui.levelHz` | 4 | Hz | level meter updates |
 | `ui.shiftMin` | 5 | min | night-screen burn-in shift |
+
+Keys added while building M1 (same file, `core/config/defaults.js`):
+
+| Key | Default | Unit | Notes |
+|---|---|---|---|
+| `model.metadataUrl` / `dir` / `spaceUrl` | `/models/…` | — | model files |
+| `capture.workletUrl` | `/worklets/sleep-capture.js` | — | built worklet |
+| `capture.poolSize` | 8 | buffers | window buffer pool |
+| `capture.reanchorMs` | 2000 | ms | re-anchor block times to the wall clock past this drift |
+| `detect.floor.minDb` / `maxDb` | −140 / 0 | dBFS | histogram range; also the level-meter floor |
+| `detect.onset.riseDb` / `fallDb` | 6 / 3 | dB | breath onsets over the floor |
+| `detect.onset.minIntervalSec` / `logCapacity` | 1 / 1024 | s / count | |
+| `labels.classes` | snore, cough, talk, breathing, alarm, other | — | bedroom classes |
+| `labels.talkFromSpeech` | true | — | speech check feeds `talk` |
+| `events.<class>.onP` / `offP` | 0.6 / 0.4 | — | for every class, not only snore and cough |
+| `worker.loadTimeoutMs` | 30000 | ms | model load |
+| `worker.ortWasmPaths` | `/ort/` | — | ORT wasm from our origin (`scripts/copy-ort-wasm.mjs`) |
+| `watchdog.flatDbfs` / `checkMs` | −140 / 1000 | dBFS / ms | |
+| `session.lockName` | `audiochi-sleep-session` | — | Web Lock name |
+| `log.capacity` | 2000 | entries | diagnostics ring |
