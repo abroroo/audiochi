@@ -1,0 +1,150 @@
+# 04 · Session supervisor and states
+
+The supervisor (`session/supervisor.js`) is the only module that changes session state. It is a
+table-driven state machine (`session/transitions.js`): a pure function
+`next(state, event, context) → { state, effects[] }`. The supervisor runs the effects
+(open mic, acquire wake lock, write gap, …) and feeds their outcome back as new events. This
+keeps the logic testable without audio or timers.
+
+## Public API
+
+```js
+/** @param {{ bus, clock, config, platform, store, makeClassifier, makeCapture }} deps */
+createSupervisor(deps) → {
+  check(): void,            // run capability + permission + power checks
+  start(options): void,     // options: { tags?, plannedEnd?: number }
+  pause(): void, resume(): void, stop(reason?): void,
+  state(): SessionState,    // { name, sessionId, since, warnings[], gapOpen, stats }
+  dispose(): void,
+}
+```
+
+## States
+
+| State | Meaning | Audio | Wake lock | Gap open |
+|---|---|---|---|---|
+| `idle` | No session. App open on the start screen. | off | no | — |
+| `checking` | Capabilities, permission state, power, storage checks running | off | no | — |
+| `ready` | Checks done; warnings may be shown; waiting for Start | off | no | — |
+| `arming` | Creating session record, opening mic, building graph, loading model, acquiring wake lock | starting | acquiring | no |
+| `recording` | Healthy capture and inference | on | held (or warned) | no |
+| `paused` | User paused (e.g. going to the bathroom, talking) | off | held | yes (`paused`) |
+| `interrupted` | Audio is not reaching the pipeline | lost | any | yes (cause) |
+| `recovering` | Trying to rebuild audio/worker with backoff | rebuilding | re-acquiring | yes |
+| `stopping` | Flushing buffers, closing open events, writing session end | draining | releasing | closes |
+| `stopped` | Session closed; report can be shown | off | no | — |
+| `failed` | Could not arm (permission denied, no model, no storage) | off | no | — |
+
+## Events
+
+| Event | Source |
+|---|---|
+| `CHECK`, `START`, `PAUSE`, `RESUME`, `STOP` | User commands |
+| `CHECKS_DONE {warnings}`, `CHECKS_FAILED {code}` | Effect results |
+| `ARMED`, `ARM_FAILED {code}` | Effect results |
+| `TRACK_MUTED`, `TRACK_UNMUTED`, `TRACK_ENDED` | `captureSource.onTrackEvent` |
+| `CONTEXT_SUSPENDED`, `CONTEXT_INTERRUPTED`, `CONTEXT_RUNNING` | `AudioContext.onstatechange` |
+| `HIDDEN`, `VISIBLE`, `PAGE_SHOW`, `PAGE_HIDE` | `document` / `window` |
+| `WAKE_LOST`, `WAKE_HELD`, `WAKE_REFUSED` | `keepAwake` |
+| `DEVICE_CHANGED` | `captureSource.onDeviceChange` |
+| `WATCHDOG_NO_FRAMES`, `WATCHDOG_FLAT` | `session/watchdog.js` |
+| `WORKER_FAILED`, `WORKER_OK` | worker client |
+| `RECOVERED`, `RECOVERY_FAILED` | recovery effect |
+| `STORAGE_FULL`, `STORAGE_ERROR` | repos via bus `store/error` |
+| `POWER_CHANGED {charging, level}` | `power` adapter |
+| `PLANNED_END`, `MAX_DURATION` | timers |
+| `DRAINED` | stopping effect |
+
+## Transitions
+
+| From | Event | To | Effects |
+|---|---|---|---|
+| `idle`, `stopped`, `failed` | `CHECK` | `checking` | run checks |
+| `checking` | `CHECKS_DONE` | `ready` | publish warnings |
+| `checking` | `CHECKS_FAILED` | `failed` | show reason (unsupported, denied) |
+| `ready` | `START` | `arming` | create session record (`status: "arming"`), open capture, load model, acquire wake lock |
+| `arming` | `ARMED` | `recording` | session `status: "recording"`, start heartbeat, start watchdog |
+| `arming` | `ARM_FAILED` | `failed` | delete empty session record; release everything |
+| `recording` | `PAUSE` | `paused` | open gap `paused`; close open events at pause time; stop capture graph (keep wake lock) |
+| `paused` | `RESUME` | `arming`* | *re-arm with the same `sessionId`; gap closes at `ARMED` |
+| `recording` | `TRACK_MUTED`, `TRACK_ENDED`, `CONTEXT_SUSPENDED`, `CONTEXT_INTERRUPTED`, `WATCHDOG_NO_FRAMES`, `WATCHDOG_FLAT` | `interrupted` | open gap with cause; close open events at last good frame |
+| `recording` | `HIDDEN` | `recording` | warning `hidden`; audio may continue (Android). The watchdog decides if a gap opens |
+| `recording` | `DEVICE_CHANGED` | `recovering` | open gap `device`; rebuild graph on new default input |
+| `recording` | `WORKER_FAILED` | `recording` | open gap `model` (inference only); restart worker; close gap on `WORKER_OK` |
+| `recording` | `WAKE_LOST`, `WAKE_REFUSED` | `recording` | warning; retry acquire on next `VISIBLE` and every `wake.retrySec` |
+| `interrupted` | `VISIBLE`, `PAGE_SHOW`, `TRACK_UNMUTED`, `CONTEXT_RUNNING`, backoff timer | `recovering` | `ctx.resume()`; if track ended/still muted → reopen capture; rebuild graph; re-read sample rate |
+| `recovering` | `RECOVERED` | `recording` | close gap; reset backoff |
+| `recovering` | `RECOVERY_FAILED` | `interrupted` | schedule retry with backoff (`recovery.backoffMs`, cap `recovery.maxBackoffMs`); after `recovery.maxAttempts` wait only for `VISIBLE` |
+| `recording`, `paused`, `interrupted`, `recovering` | `STOP`, `PLANNED_END`, `MAX_DURATION` | `stopping` | close open gap/events; flush minute aggregator; flush batches |
+| any active | `STORAGE_FULL` | same | warning; clip recording disabled for the night; records keep going (they are tiny) |
+| any active | `STORAGE_ERROR` ×N | `stopping` | after `store.maxConsecutiveErrors`, stop safely with `endReason: "storage"` |
+| `stopping` | `DRAINED` | `stopped` | session `status: "closed"`, release wake lock, terminate worker, close AudioContext, run retention |
+| `recording` | `POWER_CHANGED {charging:false}` | `recording` | warning `notCharging`; if `level < power.stopBelowPct` → `STOP` with `endReason: "battery"` |
+
+Unlisted event/state pairs are ignored and logged at debug level.
+
+## Diagram
+
+```
+            CHECK            CHECKS_DONE          START
+  idle ───────────▶ checking ───────────▶ ready ───────▶ arming ──ARMED──▶ recording ◀──┐
+   ▲                   │ CHECKS_FAILED              ARM_FAILED│                 │  │ │     │
+   │                   ▼                                      ▼                 │  │ │     │RECOVERED
+   │                 failed ◀─────────────────────────────────┘          PAUSE │  │ │     │
+   │                                                                          ▼  │ │     │
+   │                                                       RESUME ──▶ arming  paused│     │
+   │                                                                    audio lost ▼     │
+   │                                                                 interrupted ──▶ recovering
+   │                                                                      ▲  RECOVERY_FAILED │
+   │                                                                      └──────────────────┘
+   │        DRAINED                  STOP / PLANNED_END / MAX_DURATION (from any active state)
+  stopped ◀──────── stopping ◀────────────────────────────────────────────────────────────
+```
+
+## Watchdog (`session/watchdog.js`)
+
+Runs on the clock, not on `requestAnimationFrame` (which stops when hidden).
+
+| Check | Rule | Event |
+|---|---|---|
+| Frames arriving | No worklet message for `watchdog.noFramesSec` (default 5) | `WATCHDOG_NO_FRAMES` |
+| Flat signal | RMS exactly 0 (or below −140 dBFS) for `watchdog.flatSec` (default 20) | `WATCHDOG_FLAT` |
+| Inference alive | No worker reply for `worker.timeoutMs` (default 4000) | `WORKER_FAILED` |
+| Clock jump | Wall clock vs monotonic differ by > `watchdog.clockJumpSec` (60) | log + gap `suspended` for the jump |
+
+The clock-jump check catches the page being frozen: when it thaws, the monotonic clock may not
+have advanced the same way as wall time, so the missed span is recorded as a gap.
+
+## Gaps
+
+```js
+/** @typedef {{ id, sessionId, start: number, end: number|null,
+ *   cause: "paused"|"muted"|"ended"|"suspended"|"hidden"|"device"|"model"
+ *          |"storage"|"killed"|"unknown",
+ *   detail?: string }} GapRecord */
+```
+
+- A gap opens at the time of the **last good frame**, not the time the event arrived.
+- Gaps are written immediately (not batched); `end` is filled when closed.
+- Overlapping causes merge into one gap; the first cause wins, later ones go in `detail`.
+- Reports subtract gap time from covered time ([08](08-analytics.md)).
+
+## Heartbeat and launch recovery
+
+- While a session is active, the supervisor writes `lastHeartbeatAt` on the session record every
+  `session.heartbeatSec` (default 30).
+- On every app launch, `session/launchRecovery.js` looks for sessions with
+  `status ∈ {"arming","recording"}`:
+  - Close it: `end = lastHeartbeatAt`, `endReason: "killed"`, close open gaps at that time.
+  - If `now − lastHeartbeatAt < session.resumeWindowMin` (default 90) and the local time is
+    before `session.morningHour` (default 06:00), offer **"Continue last night"**: re-open the same
+    session with a gap `killed` from `lastHeartbeatAt` to now.
+  - Otherwise show the report with a note "recording stopped unexpectedly at 03:12".
+- Open events whose end was never written are closed at their last update time.
+
+## Single instance
+
+Two tabs recording at once would double-write. The supervisor takes a Web Lock
+(`navigator.locks.request("audiochi-sleep-session", { ifAvailable: true })`) at `arming`. If it
+is held, the second tab shows "A night is already being recorded in another window" and stays in
+`ready`. Fallback where Web Locks is missing: a `BroadcastChannel` ping plus heartbeat freshness.

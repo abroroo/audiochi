@@ -1,0 +1,243 @@
+# 05 · Audio capture and detection
+
+## Capture graph
+
+```
+captureSource.open()  (AGC, noise suppression, echo cancellation all off)
+   │ MediaStream
+   ▼
+AudioContext (one per session, created in arming, closed in stopping)
+   │ MediaStreamAudioSourceNode
+   ▼
+AudioWorkletNode "sleep-capture"  (public/worklets/sleep-capture.js)
+   ├─ downmix to mono
+   ├─ resample device rate → capture.modelRate (16 kHz), streaming, stateful
+   ├─ every capture.blockMs (100 ms): post { pcm: Float32Array(1600), rms, peak, seq, t }
+   │    (buffer from a pool the main thread returns; transferable)
+   └─ no output connected to speakers (node output → nothing; a zero-gain sink if a
+      browser needs the node pulled)
+```
+
+- The sample rate is read from `ctx.sampleRate` **after every (re)build** and passed to the
+  worklet in `processorOptions`. It is stored on the session as `deviceRate` and in the log on
+  change (Bluetooth route changes can alter it).
+- The resampler is a copy of `src/ml/resample.js` inlined into the worklet file by a tiny build
+  step (`scripts/build-worklet.mjs`), because worklet module imports are not reliable on all
+  browsers. A unit test checks both copies give identical output.
+- `seq` numbers let the main thread detect dropped blocks (`stats.blocksDropped`).
+
+## Ring buffers (`capture/ringBuffer.js`)
+
+| Ring | Contents | Size (default) | Used by |
+|---|---|---|---|
+| `modelRing` | 16 kHz float PCM | `detect.windowSec` + 1 s = 3 s (48k floats, 192 KB) | window extraction |
+| `clipRing` | 16 kHz Int16 PCM | `clips.preRollSec` + `clips.maxSec` + 2 s = 14 s (448 KB) | clip recorder |
+
+Both are fixed `TypedArray`s with a write index: no allocation per block. `read(into, n)` copies
+into a caller-owned buffer from the window pool.
+
+## Window cadence
+
+- Every `detect.hopSec` (default 1 s) of **audio time** (counted in samples, not timers), the
+  pipeline takes the last `detect.windowSec` (2 s) from `modelRing`.
+- Driving the cadence from sample counts means a throttled timer cannot skew it: if the page
+  stalls, blocks arrive late but in order, and windows are still 1 s apart in audio time.
+- 8 h ≈ 28,800 windows; the SNR gate skips most quiet ones.
+
+## Pipeline stages
+
+Each stage is one pure module under `src/sleep/detect/` with signature
+`createX(config) → { push(input) → output, reset() }`. `detect/pipeline.js` wires them.
+
+### 1. Level and noise floor (`detect/noiseFloor.js`)
+
+- Input: per-block RMS (dBFS) from the worklet.
+- Floor = rolling percentile `detect.floor.percentile` (20th) of block levels over the last
+  `detect.floor.windowMin` (10 min), using a fixed histogram (bins of `detect.floor.binDb`
+  = 0.5 dB from −140 to 0 dBFS) with a ring of per-minute histograms. O(1) memory, no sorting.
+- Until `detect.floor.warmupSec` (60 s) of audio exists, use the running percentile so far.
+- Output per block: `{ floorDb, levelDb }`. The floor is also written per minute.
+
+### 2. SNR gate (`detect/snrGate.js`)
+
+- Window level = `detect.gate.levelStat` of block levels in the window (default `"p90"`, i.e.
+  near the loud part, so a short snore inside a quiet window still counts).
+- `snrDb = windowLevel − floorDb`.
+- Classify if `snrDb ≥ detect.gate.snrDb` (6) **and** `windowLevel ≥ detect.gate.minDbfs` (−85).
+- Also classify one quiet window every `detect.gate.sampleQuietEvery` (30) windows, so
+  `unknownPct` and the "nothing happened" story are based on data, not assumption.
+- Replaces the fixed `QUIET_DB = −55` in `useLiveClassifier`, which would drop soft snoring.
+
+### 3. Classifier (worker)
+
+- Worker returns `logits` (50) and `embedding` (256) for the window; `ms` for timing stats.
+- Main thread computes `probs = softmax(logits, meta.temperature)` and
+  `energy = energyScore(logits)`; `unknown = energy > meta.unknownEnergyThreshold`.
+- The embedding is projected to 64-d with `space.project` only when needed (event summary,
+  feedback), not every window.
+
+### 4. Label map (`detect/labelMap.js`)
+
+Config `labels.map` collapses ESC-50 classes into bedroom classes; each bedroom score is the sum
+of mapped probabilities.
+
+| Bedroom class | ESC-50 labels (default map) |
+|---|---|
+| `snore` | snoring |
+| `cough` | coughing |
+| `breathing` | breathing |
+| `alarm` | clock alarm |
+| `talk` | (from the speech prototype check, `space.soundsLikeSpeech`) |
+| `other` | everything else, and any window where `unknown` is true and no bedroom class has p ≥ `labels.unknownOverrideP` (0.8) |
+
+The map is data, so adding "sneeze" or "dog" later is a config change plus a version bump.
+
+### 5. Smoothing (`detect/smoother.js`)
+
+Per class, the median of the last `detect.smooth.size` (3) window scores. Quiet (gated) windows
+count as score 0, so events end when the sound stops.
+
+### 6. Hysteresis (`detect/hysteresis.js`)
+
+Per class: active when smoothed score ≥ `events.<class>.onP`, inactive when < `events.<class>.offP`.
+Only one class can open at a time per window: the highest active score wins; ties broken by
+`labels.priority` (`alarm > talk > cough > snore > breathing > other`).
+
+### 7. Event builder (`detect/eventBuilder.js`)
+
+- Open on hysteresis activation; the onset is moved back to the window start.
+- Close when inactive for longer than `events.<class>.mergeGapSec`; end = last active window end.
+- Drop events shorter than `events.<class>.minSec`.
+- Split events longer than `events.maxSec` (600) so no record spans hours.
+- Each closed event carries: `start, end, cls, peakP, meanP, peakSnrDb, peakDbfs, band,
+  unknownShare, windows, embedding64` (mean of projected window embeddings, phase 5).
+- Loudness band from `peakSnrDb` with `events.bandsSnrDb` = [10, 20, 30] →
+  `quiet | light | loud | veryLoud`.
+
+### 8. Episodes (`detect/episodes.js`)
+
+- Snore events group into an episode when at least `episodes.minEvents` (3) onsets fall within
+  `episodes.windowSec` (60).
+- Periodicity: median inter-onset interval between `episodes.periodMinSec` (2) and
+  `episodes.periodMaxSec` (8) → `regular: true`. Breathing-rate spacing is the best single
+  filter against fans and one-off noises.
+- An episode closes after `episodes.closeAfterSec` (120) without a snore event.
+- With `metrics.snoreRequiresEpisode` (true), snore seconds outside any episode are kept as
+  events but excluded from `snoreMinutesPerHour`.
+
+### 9. Feedback loop (`detect/feedback.js`, phase 5)
+
+- Labels per event, one tap on a clip in the report: `me`, `partner`, `notThis`, or
+  `other: <name>` ("Something else…", e.g. "fan", "cat"; becomes a named sound the app learns
+  to recognise and keep out of your stats). Optionally `relabel: <class>`.
+- Labels are collected from the first usable version (M3), so the learning in M5 has data on
+  day one. Each label is stored with the event's `embedding64`.
+- Prototypes per bedroom class from labelled `embedding64`s using `fewshot.prototypeOf`:
+  positive (`me`) and negative (`partner`, `notThis`).
+- At runtime, for an event candidate of class C: if
+  `sim(neg_C) > sim(pos_C) + feedback.marginSim` (0.05) and `sim(neg_C) ≥ feedback.minSim`
+  (0.6), mark the event `suppressed` (kept, hidden by default, counted separately).
+- Needs `feedback.minLabels` (5) labels per side before it acts.
+
+## Clips (`clips/clipRecorder.js`, `clips/policy.js`, `clips/wav.js`)
+
+- On `event/opened`, the recorder marks the start at `onset − clips.preRollSec` (2 s) in
+  `clipRing`. On `event/closed`, it copies until `end + clips.postRollSec` (1 s), capped at
+  `clips.maxSec` (10 s).
+- `policy.js` decides keep or skip before any bytes are written:
+  - per-class quota `clips.quota.<class>` (snore 12, cough 6, other 6, alarm 2, breathing 2,
+    talk 0);
+  - `clips.keepTalk` (false) forces the talk quota to 0;
+  - nightly cap `clips.maxPerNight` (30);
+  - score = `meanP × (1 + peakSnrDb / 30)`; when a quota is full, a better clip replaces the
+    worst one (the old file is deleted);
+  - always reserve `clips.reviewSlots` (4) for low-confidence or high-unknown events, the most
+    useful ones to label;
+  - the first event of each episode gets a score bonus `clips.episodeBonus` (0.2).
+- Encoding: 16 kHz mono 16-bit WAV (`wav.js`), 32 KB/s → ≤ 320 KB per clip, ≤ ~10 MB per night.
+  `clips.format` (`"wav"`) leaves room for a later AAC/Opus re-encode.
+
+## Minute aggregation (`analytics/minuteAggregator.js`)
+
+Runs live during the night (cheap) and emits `minute/closed` each wall-clock minute:
+`floorDb, leqDb, l10Db, maxDb, coveredSec, windows, windowsClassified, windowsUnknown,
+windowsSkipped, secondsByClass {snore, cough, talk, breathing, alarm, other},
+eventsByClass, snoreBandSec {quiet, light, loud, veryLoud}`.
+Leq is the energy mean of block levels; L10 from a per-minute histogram.
+
+## Parameter table (defaults, all in `core/config/defaults.js`)
+
+| Key | Default | Unit | Notes |
+|---|---|---|---|
+| `capture.modelRate` | 16000 | Hz | must match model metadata |
+| `capture.blockMs` | 100 | ms | worklet post size |
+| `capture.constraints` | AGC/NS/EC off | — | per platform adapter |
+| `detect.windowSec` | 2 | s | from model metadata |
+| `detect.hopSec` | 1 | s | |
+| `detect.floor.percentile` | 20 | % | |
+| `detect.floor.windowMin` | 10 | min | |
+| `detect.floor.binDb` | 0.5 | dB | |
+| `detect.floor.warmupSec` | 60 | s | |
+| `detect.gate.snrDb` | 6 | dB | |
+| `detect.gate.minDbfs` | −85 | dBFS | |
+| `detect.gate.levelStat` | `"p90"` | — | `p90`, `max`, `mean` |
+| `detect.gate.sampleQuietEvery` | 30 | windows | |
+| `detect.smooth.size` | 3 | windows | odd |
+| `labels.map` | table above | — | versioned |
+| `labels.unknownOverrideP` | 0.8 | — | |
+| `labels.priority` | alarm, talk, cough, snore, breathing, other | — | |
+| `events.snore.onP` / `offP` | 0.6 / 0.4 | — | |
+| `events.snore.minSec` / `mergeGapSec` | 1 / 1.5 | s | small gap keeps snores separate for periodicity |
+| `events.cough.onP` / `offP` | 0.6 / 0.4 | — | |
+| `events.cough.minSec` / `mergeGapSec` | 0.5 / 2 | s | window hop limits real resolution to ~1 s |
+| `events.talk.minSec` / `mergeGapSec` | 1 / 2 | s | |
+| `events.alarm.minSec` / `mergeGapSec` | 2 / 3 | s | |
+| `events.breathing.minSec` / `mergeGapSec` | 2 / 2 | s | |
+| `events.other.minSec` / `mergeGapSec` | 1 / 2 | s | |
+| `events.maxSec` | 600 | s | split longer |
+| `events.bandsSnrDb` | [10, 20, 30] | dB | band edges |
+| `episodes.minEvents` | 3 | count | |
+| `episodes.windowSec` | 60 | s | |
+| `episodes.periodMinSec` / `periodMaxSec` | 2 / 8 | s | |
+| `episodes.closeAfterSec` | 120 | s | |
+| `metrics.snoreRequiresEpisode` | true | — | |
+| `feedback.minLabels` | 5 | count | per side |
+| `feedback.marginSim` / `minSim` | 0.05 / 0.6 | cosine | |
+| `clips.preRollSec` / `postRollSec` / `maxSec` | 2 / 1 / 10 | s | |
+| `clips.maxPerNight` | 30 | count | |
+| `clips.quota.*` | snore 12, cough 6, other 6, alarm 2, breathing 2, talk 0 | count | |
+| `clips.reviewSlots` | 4 | count | |
+| `clips.episodeBonus` | 0.2 | score | |
+| `clips.keepTalk` | false | — | user setting |
+| `clips.format` | `"wav"` | — | |
+| `retention.clipDays` | 30 | days | user setting; starred kept |
+| `worker.timeoutMs` | 4000 | ms | |
+| `worker.restartBackoffMs` | [1000, 5000, 30000] | ms | |
+| `watchdog.noFramesSec` / `flatSec` / `clockJumpSec` | 5 / 20 / 60 | s | |
+| `recovery.backoffMs` / `maxBackoffMs` / `maxAttempts` | 1000 / 60000 / 20 | — | exponential |
+| `wake.retrySec` | 60 | s | |
+| `session.heartbeatSec` | 30 | s | |
+| `session.resumeWindowMin` | 90 | min | |
+| `session.morningHour` | 6 | h | local time |
+| `session.maxHours` | 14 | h | auto stop |
+| `session.minMinutes` | 15 | min | shorter sessions marked `short` |
+| `power.stopBelowPct` | 5 | % | when not charging |
+| `store.batchMs` / `batchMax` | 10000 / 200 | ms / records | |
+| `store.maxConsecutiveErrors` | 5 | count | |
+| `session.nightCutHour` | 12 | h | starts before this local hour belong to the previous night |
+| `retention.maxClipMb` | 300 | MB | global clip cap |
+| `retention.recordDays` | null | days | null = keep records forever |
+| `store.minFreeMb` / `noClipsBelowMb` | 200 / 50 | MB | checks warn / clips off |
+| `report.lowCoveragePct` | 80 | % | `partial` report and `fair` quality threshold |
+| `report.floorShiftDb` | 15 | dB | floor change vs usual that triggers a placement note |
+| `analytics.napStartHour` / `napEndHour` | 10 / 18 | h | sessions starting in this window are naps |
+| `trends.minNights` | 3 | nights | before trends show |
+| `trends.minNightsPerArm` | 5 | nights | tag-effect gating |
+| `trends.rangeDays` | 30 | days | 14, 30 or 90 |
+| `trends.rollingNights` | 7 | nights | rolling median |
+| `trends.heatmapStartHour` / `heatmapEndHour` | 21 / 9 | h | local time |
+| `trends.bootstrapIters` | 2000 | count | seeded |
+| `platform.silentAudioHack` | false | — | experiment flag, M0 only |
+| `platform.videoKeepAwake` | false | — | old-iOS fallback flag |
+| `ui.levelHz` | 4 | Hz | level meter updates |
+| `ui.shiftMin` | 5 | min | night-screen burn-in shift |

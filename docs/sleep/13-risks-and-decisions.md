@@ -1,0 +1,83 @@
+# 13 · Risks, decisions and open questions
+
+## Risks register
+
+Likelihood and impact: L = low, M = medium, H = high.
+
+| # | Risk | L | I | Mitigation |
+|---|---|---|---|---|
+| R1 | iOS stops the mic when the screen locks or the app is backgrounded | H | H | Supported mode is screen-on; wake lock; gaps logged; M0 measures it; Capacitor path (02) |
+| R2 | Wake lock refused or released (Low Power Mode, iOS PWA bugs before 18.4) | M | H | Re-acquire on visibility and timer; warnings; Auto-Lock "Never" instructions |
+| R3 | ESC-50 model transfers poorly to bedroom audio (reverb, distance, fans) | H | H | Noise floor + SNR gate, label collapse, periodicity episodes, feedback prototypes, later retraining (12, M6) |
+| R4 | False positives from partner, pets, fans (user trust) | H | M | Episodes required for metrics, review clips, Partner / Not this labels, honest confirmed % |
+| R5 | Storage eviction or loss (not persisted, Safari tab vs PWA split) | M | H | `persist()`, install-first onboarding, export reminders, eviction detection message |
+| R6 | Battery drain / heat if not charging or under a pillow | M | M | Charging check, black screen, auto stop at `power.stopBelowPct`, placement guide |
+| R7 | Timer throttling skews cadence (today's `setInterval` approach) | H | M | Cadence from audio sample counts; watchdog on clock; inference in a worker |
+| R8 | Per-window allocations and React re-renders over 28k windows (today's hook) | H | M | Buffer pools, no allocation per window, no React state per window; perf tests (11) |
+| R9 | Three AudioContexts on one stream (today's Instrument) | M | M | Sleep engine uses exactly one context and one worklet |
+| R10 | Fixed `QUIET_DB −55` drops soft snoring | H | M | Relative SNR gate over adaptive floor, plus sampled quiet windows |
+| R11 | 5 s cooldown collapses long sounds into repeated single events | H | M | Event builder with durations, merge gaps and episodes |
+| R12 | Storage errors swallowed (existing `saveSounds`) | M | H | Repos never swallow; `store/error` → warnings → safe stop |
+| R13 | ORT wasm loaded from CDN fails offline at night | M | H | Self-host and precache wasm; checks verify cache before Start |
+| R14 | Mid-night service-worker update breaks the running page | L | H | Never `skipWaiting` during a session; apply after stop |
+| R15 | AudioContext stuck "interrupted" or silent while "running" (WebKit bugs) | M | M | Recreate context on visibility/tap; flat-signal watchdog |
+| R16 | Medical or legal misread (apnea claims, recording others) | L | H | Wording rules, disclaimer, consent step, talk clips off |
+| R17 | Clip storage grows past quota | M | M | Per-night cap, quotas, retention days, global MB cap |
+| R18 | Config changes make old nights incomparable | M | L | Config version + hash per session; charts mark changes |
+| R19 | Scope creep (many screens) delays a usable version | M | M | M3 exit = 7 real nights before trends work starts |
+
+**Top five:** R1, R3, R5, R2, R8/R7 (treated as one: long-run performance).
+
+## Decisions log
+
+Short ADR entries. New decisions are appended; superseded ones are marked, not deleted.
+
+| # | Decision | Alternatives | Why |
+|---|---|---|---|
+| D1 | Web PWA in the existing Next.js app | Flutter; native Swift/Kotlin; Capacitor first | Audio pipeline and on-device model already work in the browser; fastest path; Capacitor can wrap it later |
+| D2 | Supported mode = screen on, charging, foreground | Promise locked-screen recording | The web cannot record with the iPhone locked (02); honesty over hope |
+| D3 | Engine in plain JS, React as thin adapter | Keep logic in hooks like `useLiveClassifier` | Testable in Node, survives re-renders, reusable in a native shell |
+| D4 | Inference in a Web Worker | Main thread | Keeps the night screen and timers responsive; isolates crashes |
+| D5 | Cadence from audio sample count | `setInterval` | Throttled timers skew or stop; samples do not lie |
+| D6 | One AudioContext + one worklet with two rings | Analyser node + separate contexts | Fewer resources; pre-roll for clips; consistent timing |
+| D7 | WAV clips from our own ring buffer | MediaRecorder | Needs pre-roll; consistent across Safari/Chrome; simple to play |
+| D8 | IndexedDB for records, OPFS for clips (IDB fallback) | localStorage; IDB only; SQLite wasm | Quota and performance; blobs out of structured clone; adapters keep it swappable |
+| D9 | Relative loudness bands (SNR over floor) by default | dB SPL | Phones cannot be trusted for absolute SPL without calibration (NIOSH: https://www.cdc.gov/niosh/noise/about/app.html) |
+| D10 | Snore metrics count episode members only | Count every snore window | Periodicity is the best cheap false-positive filter |
+| D11 | Own metric names | SnoreLab-like "Snore Score" | Avoid copying; avoid false precision |
+| D12 | Bootstrap CI + n-gating for tag effects | p-values; raw differences | Small n; honest uncertainty |
+| D13 | Talk clips off by default | Keep all clips | Privacy of the sleeper and partner |
+| D14 | Config versioned and stored per session | Constants in code | Thresholds will change; reports must say which rules applied |
+| D15 | M0 spike before UI | Build the full app first | Platform survival is the biggest unknown (R1, R2) |
+
+## Open questions for Adam
+
+1. **Your phone:** iPhone (which iOS) or Android (which model)? This decides how risky M0 is and
+   whether Capacitor should come earlier.
+2. **Partner:** does someone else sleep in the room? If yes, partner snoring is the biggest
+   false-positive source and phase 5 matters more.
+3. **Screen on all night:** acceptable for you (dim, black screen, charging)? If not, plan
+   Capacitor right after M0.
+4. **Clips:** how long to keep them by default (30 days?) and is ~10 MB per night acceptable?
+5. **Talk:** keep sleep-talk clips for yourself (off by default for privacy)?
+6. **Tags:** which factors do you want first (alcohol, late meal, congestion, side sleeping,
+   exercise, caffeine, nasal strip, mouth tape)?
+7. **Portfolio vs product:** should it stay non-commercial (ESC-50 is CC BY-NC) or might it
+   become paid one day (then the model must be retrained on licensed data)?
+8. **Separate route or separate app:** keep `/sleep` inside audiochi, or give it its own name,
+   manifest and start URL as a standalone PWA?
+9. **Morning stop:** manual Stop only, or also a planned wake-up time that ends the session
+   automatically?
+
+## Answers so far (from Adam)
+
+- **Phones:** iPhone 14 Pro (iOS version to check; needs 18.4+ for wake lock in a home-screen
+  app) and a Samsung. M0 runs on both.
+- **Partner:** yes, someone else sleeps in the room. Partner false positives are a top risk;
+  the Me / Partner labels are a core feature, collected from M3.
+- **Clips:** keep event clips (~10 MB per night); whole-night coverage comes from per-minute
+  stats, not whole-night audio.
+- **Sleep talk:** keep talk clips (setting stays, default on for Adam).
+- **Where it lives:** undecided between its own app and transforming audiochi. Plan: build at
+  `/sleep` inside audiochi first (reuses audio and model code), split out later if it grows.
+- **Voice enrollment:** wanted as a later phase (M6) for telling your sleep talk apart.
