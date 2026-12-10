@@ -14,6 +14,8 @@ import { createBatchedRepo } from "./batched";
 import { createLogsRepo } from "./logs";
 import { createClipsRepo } from "./clips";
 import { createSettingsRepo } from "./settings";
+import { createLabelsRepo } from "./labels";
+import { createTagsRepo } from "./tags";
 
 /**
  * @param {{ recordStore: any, clock: any, config: any, bus: any, log?: any }} deps
@@ -49,6 +51,7 @@ export function createRepos({ recordStore, clock, config, bus, log }) {
     logs: createLogsRepo({ recordStore, batcher, config }),
     clips: createClipsRepo({ recordStore }),
     settings: createSettingsRepo({ recordStore }),
+    labels: createLabelsRepo({ recordStore, log }),
     flush: () => batcher.flush(),
     /** Persist detection output published on the bus. @returns {() => void} detach */
     attach(b = bus) {
@@ -75,5 +78,6 @@ export function createRepos({ recordStore, clock, config, bus, log }) {
     },
     dispose: () => batcher.stop(),
   };
+  repos.tags = createTagsRepo({ recordStore, settings: repos.settings, log });
   return repos;
 }

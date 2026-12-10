@@ -3,7 +3,7 @@
  * these; it reads the frozen config made by makeConfig. Changing a value means a version bump.
  */
 
-export const CONFIG_VERSION = "1.1.0";
+export const CONFIG_VERSION = "1.2.0";
 
 const eventClass = (onP, offP, minSec, mergeGapSec) => ({ onP, offP, minSec, mergeGapSec });
 
@@ -66,7 +66,7 @@ export const DEFAULTS = {
     reviewMinUnknown: 0.5,
     ringSlackSec: 2,
     episodeBonus: 0.2,
-    keepTalk: false,
+    keepTalk: true, // D26: Adam keeps talk clips; onboarding asks partners first
     format: "wav",
   },
   retention: { clipDays: 30, maxClipMb: 300, recordDays: null },
@@ -113,6 +113,6 @@ export const DEFAULTS = {
     bootstrapIters: 2000,
   },
   platform: { silentAudioHack: false, videoKeepAwake: false },
-  ui: { levelHz: 4, shiftMin: 5 },
+  ui: { levelHz: 4, shiftMin: 5, shiftPx: 6, stopHoldMs: 1500, slowArmMs: 3000 },
   log: { capacity: 2000 },
 };

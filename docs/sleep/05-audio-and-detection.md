@@ -243,7 +243,7 @@ by the session and injected into the pipeline.
 | `clips.quota.*` | snore 12, cough 6, other 6, alarm 2, breathing 2, talk 0 | count | |
 | `clips.reviewSlots` | 4 | count | |
 | `clips.episodeBonus` | 0.2 | score | |
-| `clips.keepTalk` | false | — | user setting |
+| `clips.keepTalk` | true (was false, D26) | — | user setting (`prefs.keepTalk` overrides) |
 | `clips.format` | `"wav"` | — | |
 | `retention.clipDays` | 30 | days | user setting; starred kept |
 | `worker.timeoutMs` | 4000 | ms | |
@@ -276,6 +276,9 @@ by the session and injected into the pipeline.
 | `platform.videoKeepAwake` | false | — | old-iOS fallback flag |
 | `ui.levelHz` | 4 | Hz | level meter updates |
 | `ui.shiftMin` | 5 | min | night-screen burn-in shift |
+| `ui.shiftPx` | 6 | px | burn-in shift size (eight positions) (M3) |
+| `ui.stopHoldMs` | 1500 | ms | hold time for Stop (M3) |
+| `ui.slowArmMs` | 3000 | ms | arming longer than this says "loading the sound model" (M3) |
 
 Keys added while building M1 (same file, `core/config/defaults.js`):
 

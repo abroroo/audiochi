@@ -38,7 +38,10 @@ const storageError = (s, e, c) => {
     : { to: s, effects: [fx(E.WARN, { code: "storageError" })], ctx: { ...c, storageErrors } };
 };
 
+const clear = (...codes) => fx(E.CLEAR_WARNINGS, { codes });
+
 const power = (s, e, c) => {
+  if (e.charging === true) return { to: s, effects: [clear("notCharging")] };
   if (e.charging !== false) return { to: s, effects: [] };
   const low = Number.isFinite(e.level) && e.level * 100 < c.config.power.stopBelowPct;
   return low
@@ -52,7 +55,8 @@ const REC = [T.RECORDING];
 export const FAULT_ROWS = [
   [REC, Object.keys(AUDIO_LOSS), lostAudio],
   [REC, [S.HIDDEN], stay([fx(E.WARN, { code: "hidden" })])],
-  [REC, [S.VISIBLE], stay([fx(E.RETRY_WAKE)])],
+  [REC, [S.VISIBLE], stay([fx(E.RETRY_WAKE), clear("hidden")])],
+  [REC, [S.WAKE_HELD], stay([clear("wakeLockLost", "wakeLockRefused", "noWakeLock")])],
   [
     REC,
     [S.DEVICE_CHANGED],
@@ -87,7 +91,11 @@ export const FAULT_ROWS = [
   [
     [T.RECOVERING],
     [S.RECOVERED],
-    (s, e, c) => ({ to: T.RECORDING, effects: audioBack(c), ctx: { ...c, attempts: 0 } }),
+    (s, e, c) => ({
+      to: T.RECORDING,
+      effects: [...audioBack(c), clear("recoveryGaveUp", "resumeFailed")],
+      ctx: { ...c, attempts: 0 },
+    }),
   ],
   [[T.RECOVERING], [S.RECOVERY_FAILED], recoveryFailed],
   [
@@ -99,7 +107,7 @@ export const FAULT_ROWS = [
   [
     ACTIVE_STATES,
     [S.STORAGE_OK],
-    (s, e, c) => ({ to: s, effects: [], ctx: { ...c, storageErrors: 0 } }),
+    (s, e, c) => ({ to: s, effects: [clear("storageError")], ctx: { ...c, storageErrors: 0 } }),
   ],
   [REC, [S.POWER_CHANGED], power],
 ];

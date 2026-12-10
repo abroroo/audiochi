@@ -1,0 +1,33 @@
+/**
+ * The engine's services for the screens (10, "Engine facade"): reports, clip actions, labels,
+ * tags, notes, preferences, eviction notice and data actions. Wired once by src/sleep/index.js
+ * over the storage half; everything is injected, nothing here reads browser globals.
+ */
+import { createReports } from "./reports";
+import { createClipActions } from "./clips";
+import { createPrefs } from "./prefs";
+import { createEvictionCheck } from "./eviction";
+import { createNightEdits } from "./nightEdits";
+import { createDataActions } from "./dataActions";
+
+/**
+ * @param {{ storage: any, config: any, clock: any, log?: any,
+ *   platform: { marker: any, objectUrl: any, deliver: Function } }} deps
+ */
+export function createServices({ storage, config, clock, log, platform }) {
+  const { repos } = storage;
+  const eviction = createEvictionCheck({ repos, marker: platform.marker, clock });
+  return {
+    reports: createReports({ repos, config, log }),
+    clips: createClipActions({
+      repos,
+      clipStore: storage.clipStore,
+      objectUrl: platform.objectUrl,
+    }),
+    night: createNightEdits({ repos, clock }),
+    tags: repos.tags,
+    prefs: createPrefs({ repos, config }),
+    eviction,
+    data: createDataActions({ storage, clock, eviction, deliver: platform.deliver }),
+  };
+}

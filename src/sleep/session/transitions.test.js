@@ -85,8 +85,17 @@ describe("transitions: one test per row of the 04 table", () => {
     expect(run(T.RECORDING, S.WATCHDOG_NO_FRAMES, hidden.ctx).effects[0].cause).toBe("hidden");
   });
 
-  it("recording + VISIBLE retries the wake lock", () => {
-    expect(types(run(T.RECORDING, S.VISIBLE))).toEqual([E.RETRY_WAKE]);
+  it("recording + VISIBLE retries the wake lock and clears the hidden warning", () => {
+    expect(run(T.RECORDING, S.VISIBLE).effects).toEqual([
+      { type: E.RETRY_WAKE },
+      { type: E.CLEAR_WARNINGS, codes: ["hidden"] },
+    ]);
+  });
+
+  it("recording + WAKE_HELD clears the wake-lock warnings", () => {
+    expect(run(T.RECORDING, S.WAKE_HELD).effects).toEqual([
+      { type: E.CLEAR_WARNINGS, codes: ["wakeLockLost", "wakeLockRefused", "noWakeLock"] },
+    ]);
   });
 
   it("recording + DEVICE_CHANGED → recovering with a device gap", () => {
@@ -124,7 +133,11 @@ describe("transitions: one test per row of the 04 table", () => {
 
   it("recovering + RECOVERED → recording, closing the gap and resetting backoff", () => {
     const r = run(T.RECOVERING, S.RECOVERED, ctx({ attempts: 4 }));
-    expect([r.state, types(r)]).toEqual([T.RECORDING, [E.CLOSE_GAP, E.START_WATCHDOG]]);
+    expect([r.state, types(r)]).toEqual([
+      T.RECORDING,
+      [E.CLOSE_GAP, E.START_WATCHDOG, E.CLEAR_WARNINGS],
+    ]);
+    expect(r.effects[2].codes).toEqual(["recoveryGaveUp", "resumeFailed"]);
     expect(r.ctx.attempts).toBe(0);
     const down = run(T.RECOVERING, S.RECOVERED, ctx({ workerDown: true }));
     expect(down.effects[2]).toEqual({ type: E.OPEN_GAP, cause: "model" });
@@ -182,7 +195,10 @@ describe("transitions: one test per row of the 04 table", () => {
   });
 
   it("recording + POWER_CHANGED: warns when unplugged, stops when the battery is low", () => {
-    expect(run(T.RECORDING, { type: S.POWER_CHANGED, charging: true }).effects).toEqual([]);
+    expect(run(T.RECORDING, { type: S.POWER_CHANGED, charging: true }).effects).toEqual([
+      { type: E.CLEAR_WARNINGS, codes: ["notCharging"] },
+    ]);
+    expect(run(T.RECORDING, { type: S.POWER_CHANGED, charging: null }).effects).toEqual([]);
     const warn = run(T.RECORDING, { type: S.POWER_CHANGED, charging: false, level: 0.5 });
     expect(warn).toMatchObject({
       state: T.RECORDING,

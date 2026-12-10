@@ -1,0 +1,94 @@
+"use client";
+/** One event in the clip list (07 "Clip review"): play, time scrubber, star, delete, labels. */
+import { useState } from "react";
+import LabelButtons from "./LabelButtons";
+
+const fmt = (s) => `0:${String(Math.floor(s || 0)).padStart(2, "0")}`;
+
+/**
+ * @param {{ row: any, player: any, onPlay: Function, onPause: Function, onSeek: Function,
+ *   onStar: Function, onRemove: Function, onLabel: Function, onUnlabel: Function }} props
+ */
+export default function ClipRow(props) {
+  const { row, player, onPlay, onPause, onSeek, onStar, onRemove, onLabel, onUnlabel } = props;
+  const [confirm, setConfirm] = useState(false);
+  const mine = player.id === row.clipId;
+  const playing = mine && player.state === "playing";
+  const missing = mine && player.state === "missing";
+  return (
+    <li className="flex flex-col gap-2 border border-[var(--line)] p-3">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="flex h-7 w-7 shrink-0 items-center justify-center font-mono text-xs text-black"
+          style={{ background: row.color }}
+        >
+          {row.letter}
+        </span>
+        <span className="min-w-0 flex-1 text-sm">
+          <span className="font-medium">{row.clsLabel}</span>{" "}
+          <span className="font-mono text-xs text-white/60">
+            {row.time} · {row.duration}
+            {row.band && ` · ${row.band}`}
+          </span>
+        </span>
+        {row.clipState === "ready" && !missing && (
+          <button
+            type="button"
+            className="btn btn--small w-14"
+            onClick={() => (playing ? onPause() : onPlay(row.clipId))}
+            aria-label={`${playing ? "Pause" : "Play"} ${row.clsLabel} at ${row.time}`}
+          >
+            {playing ? "❚❚" : "▶"}
+          </button>
+        )}
+      </div>
+      {row.clipState === "noClip" && (
+        <p className="text-xs text-white/50">No recording kept for this event.</p>
+      )}
+      {missing && <p className="text-xs text-amber-200/80">Recording was removed.</p>}
+      {mine && !missing && player.duration > 0 && (
+        <label className="flex items-center gap-2 font-mono text-[11px] text-white/60">
+          <span className="sr-only">Position</span>
+          {fmt(player.time)}
+          <input
+            type="range"
+            min="0"
+            max={player.duration}
+            step="0.1"
+            value={player.time}
+            onChange={(e) => onSeek(Number(e.target.value))}
+            className="min-h-[44px] flex-1 accent-[#fb923c]"
+          />
+          {fmt(player.duration)}
+        </label>
+      )}
+      <LabelButtons row={row} onLabel={onLabel} onUnlabel={onUnlabel} />
+      {row.clipState === "ready" && (
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            className="btn btn--small"
+            aria-pressed={row.starred}
+            onClick={() => onStar(row)}
+          >
+            {row.starred ? "★ Kept" : "☆ Keep"}
+          </button>
+          {confirm ? (
+            <button
+              type="button"
+              className="btn btn--small btn--danger"
+              onClick={() => onRemove(row)}
+            >
+              Delete recording?
+            </button>
+          ) : (
+            <button type="button" className="btn btn--small" onClick={() => setConfirm(true)}>
+              Delete
+            </button>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}

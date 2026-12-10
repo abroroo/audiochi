@@ -9,6 +9,7 @@ import { lazyClipStore, pickClipStore } from "./clipBackend";
 import { createQuota } from "./quota";
 import { createRetention } from "./retention";
 import { exportJsonChunks, importJson } from "./exportImport";
+import { createDataDeletion } from "./deleteData";
 
 /**
  * @param {{ factory: any, IDBKeyRange: any, persistence: any, clock: any, config: any,
@@ -37,6 +38,7 @@ export function createStorage(deps) {
     clipStore,
     quota,
     retention,
+    deletion: createDataDeletion({ recordStore, clipStore, repos }),
     open: () => recordStore.open(),
     /** @returns {AsyncGenerator<string>} the JSON export, in pieces */
     exportJson: () => exportJsonChunks({ recordStore, clock, config }),

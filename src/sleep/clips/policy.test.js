@@ -60,11 +60,11 @@ describe("clip policy", () => {
   });
 
   it("talk clips are off unless keepTalk; a zero quota keeps nothing outside review", () => {
-    expect(createClipPolicy(cfg()).decide(ev("talk", 0.3), "t")).toEqual({
+    expect(createClipPolicy(cfg({ keepTalk: false })).decide(ev("talk", 0.3), "t")).toEqual({
       keep: false,
       reason: "talkOff",
     });
-    const on = createClipPolicy(cfg(), { keepTalk: true });
+    const on = createClipPolicy(cfg({ keepTalk: false }), { keepTalk: true });
     expect(on.decide(ev("talk"), "t")).toMatchObject({ keep: true });
     const none = createClipPolicy(cfg({ quota: { alarm: 0 } }));
     expect(none.decide(ev("alarm"), "a")).toEqual({ keep: false, reason: "quota" });

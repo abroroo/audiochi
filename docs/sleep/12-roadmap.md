@@ -84,6 +84,10 @@ clips reviewed and the precision of snore events (Me + Partner vs Not this sound
 Not this / Something else… (name it). Labels are only stored in M3; the app learns from them
 in M5 (`detect/feedback.js`).
 
+Status (M3 code): tasks 3.1–3.10 built with tests (view models, services, components with
+Testing Library, boundaries), checked in headless Chrome with a fake microphone at 390×844 and
+360×740. Exit (7 real nights, 10+ clips reviewed) is still to run on the phones.
+
 ## M4 · Trends
 
 | # | Task | Docs |

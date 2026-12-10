@@ -45,6 +45,7 @@ export async function finishNight(sim, engine) {
     session: snap.sessions[0],
     state: engine.supervisor.state(),
     states: engine.states,
+    warned: engine.warned,
     world: engine.world,
     config: sim.config,
     log: engine.supervisor.log.entries(),

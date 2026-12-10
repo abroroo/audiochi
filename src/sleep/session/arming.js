@@ -23,6 +23,7 @@ export function createLifecycleEffects(core, { save, lastGood }) {
       throw new SleepError(ERROR_CODES.OTHER_INSTANCE, "another window is recording");
     }
     core.options = options;
+    core.warnings = []; // the night screen shows tonight's problems, not the checklist
     core.clipsDisabled = !!core.clipsOffTonight;
     const info = platform.info();
     const rec =

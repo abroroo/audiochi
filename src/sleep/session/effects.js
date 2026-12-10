@@ -50,7 +50,16 @@ export function createEffects(core) {
     });
   }
 
+  /** Resolved problems leave the list (plugged in again, wake lock back, audio back). */
+  function clearWarnings({ codes }) {
+    const gone = core.warnings.filter((w) => codes.includes(w.code));
+    if (!gone.length) return;
+    core.warnings = core.warnings.filter((w) => !codes.includes(w.code));
+    gone.forEach((w) => bus.emit(EVENTS.SESSION_WARNING, { code: w.code, cleared: true }));
+  }
+
   async function checks() {
+    core.warnings = []; // a new checklist replaces the last one
     const r = await runChecks({ platform, storage: deps.storage });
     core.clipsOffTonight = !!r.clipsOff;
     if (r.ok) core.signal(S.CHECKS_DONE, { warnings: r.warnings });
@@ -79,6 +88,7 @@ export function createEffects(core) {
     [E.FLUSH_DETECTION]: () => resources.flushDetection(lastGood()),
     [E.STOP_CAPTURE]: () => resources.stopCapture(),
     [E.WARN]: ({ code, detail }) => warn(code, detail),
+    [E.CLEAR_WARNINGS]: clearWarnings,
     [E.RECOVER]: life.recover,
     [E.RETRY_WAKE]: ({ periodic }) => (periodic ? wakeLoop() : tryWake()),
     [E.SCHEDULE_RETRY]: ({ delayMs }) => timers.scheduleRetry(delayMs),

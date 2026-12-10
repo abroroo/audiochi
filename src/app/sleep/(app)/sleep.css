@@ -1,0 +1,117 @@
+/* Sleep logger screens (docs/sleep/07): the lab look, phone-first, 44 px targets everywhere. */
+.sleep {
+  min-height: 100dvh;
+  background: var(--bg);
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  overflow-x: hidden;
+}
+.sleep .btn,
+.sleep .seg button {
+  min-height: 44px;
+  font-size: 13px;
+}
+.sleep .btn--small {
+  min-height: 44px;
+  padding: 0 10px;
+}
+.btn--accent {
+  border-color: var(--accent);
+  background: rgba(251, 146, 60, 0.14);
+  color: #ffd8b5;
+}
+.btn--accent:hover:not(:disabled) {
+  background: rgba(251, 146, 60, 0.24);
+  border-color: var(--accent);
+}
+.btn--danger {
+  border-color: rgba(248, 113, 113, 0.6);
+  color: #fecaca;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.7);
+}
+.chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: #ffd8b5;
+  background: rgba(251, 146, 60, 0.12);
+}
+.chip:focus-visible,
+.sleep select:focus-visible,
+.sleep textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.skeleton {
+  background: rgba(255, 255, 255, 0.06);
+  animation: sleep-pulse 1.4s ease-in-out infinite;
+}
+@keyframes sleep-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Night screen: pure black, dim grey text, one slow dot, text shifted against burn-in. */
+.night {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #000;
+  color: rgba(255, 255, 255, 0.42);
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  overflow-y: auto;
+}
+.night--bright {
+  color: rgba(255, 255, 255, 0.82);
+}
+.night .btn {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: transparent;
+  color: inherit;
+  min-height: 56px;
+}
+.night-dot {
+  animation: night-blink 2s steps(1) infinite;
+}
+@keyframes night-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.hold-btn {
+  background-image: linear-gradient(
+    to right,
+    rgba(248, 113, 113, 0.28) calc(var(--p, 0) * 100%),
+    transparent 0
+  );
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .night-dot,
+  .skeleton {
+    animation: none;
+  }
+}
+.sleep-header {
+  margin-left: -16px;
+  margin-right: -16px;
+  padding-top: env(safe-area-inset-top);
+  border-color: var(--line);
+}
+.sleep textarea,
+.sleep input:not([type]),
+.sleep input[type="text"] {
+  font-size: 16px; /* iOS zooms into inputs under 16 px */
+}

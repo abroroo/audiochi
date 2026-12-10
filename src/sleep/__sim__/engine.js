@@ -34,6 +34,8 @@ export function bootEngine({ clock, config, script, startAt, labels, recordStore
   const ids = createIds({ clock });
   const states = [];
   bus.on("session/state", (s) => states.push(s));
+  const warned = [];
+  bus.on("session/warning", (w) => !w.cleared && warned.push(w.code));
   const world = createWorld({ clock, config, script, startAt, labels });
   const platform = createFakePlatform();
   const supervisor = createSupervisor({
@@ -59,6 +61,7 @@ export function bootEngine({ clock, config, script, startAt, labels, recordStore
     supervisor,
     recovery,
     states,
+    warned,
     /** The page dies: queued batches are lost, timers stop, storage sees nothing more. */
     async kill() {
       disk.kill();

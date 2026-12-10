@@ -3,23 +3,9 @@
  * the local date of the evening the night began (before session.nightCutHour → previous day).
  */
 import { ID_PREFIXES } from "../core/ids";
+import { localParts, tzOffsetMin } from "../core/localTime";
 
-/**
- * Local calendar parts of an instant in a time zone.
- * @returns {{ y: number, m: number, d: number, h: number }}
- */
-export function localParts(ms, timeZone) {
-  const fmt = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    hourCycle: "h23",
-  });
-  const p = Object.fromEntries(fmt.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour };
-}
+export { localParts, tzOffsetMin };
 
 /**
  * @param {number} startMs session start (epoch ms)
@@ -32,13 +18,6 @@ export function nightOf(startMs, timeZone, cutHour) {
   const date = new Date(Date.UTC(y, m - 1, d));
   if (h < cutHour) date.setUTCDate(date.getUTCDate() - 1);
   return date.toISOString().slice(0, 10);
-}
-
-/** Offset of the zone from UTC at an instant, in minutes (e.g. +60 for CET). */
-export function tzOffsetMin(ms, timeZone) {
-  const { y, m, d, h } = localParts(ms, timeZone);
-  const minutes = new Date(ms).getUTCMinutes();
-  return Math.round((Date.UTC(y, m - 1, d, h, minutes) - Math.floor(ms / 60000) * 60000) / 60000);
 }
 
 /**

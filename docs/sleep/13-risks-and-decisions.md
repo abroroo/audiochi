@@ -59,6 +59,11 @@ Short ADR entries. New decisions are appended; superseded ones are marked, not d
 | D23 | `STORAGE_OK` resets the consecutive storage-error count | Count never resets | `store.maxConsecutiveErrors` means consecutive; five transient errors in a whole night must not stop it (M2) |
 | D24 | Clip policy, ring and recorder injected into the session (`makeClipRecorder`) | session imports clips/ | Keeps session free of storage; simulated nights inject the same recorder (M2) |
 | D25 | Int16 ring conversion without `Math.round` in the hot loop | Keep `Math.round` | Same result; ~50× faster under Jest's vm contexts (an 8 h simulated night went from 48 s to 2.6 s) (M2) |
+| D26 | `clips.keepTalk` defaults on (config 1.2.0); onboarding asks about partners first | Keep off | Adam's answer: keep talk clips; consent step and Settings switch remain |
+| D27 | Report at `/sleep/night?id=` (one static page) | `/sleep/night/[id]` | One shell page the service worker precaches, so a report opens offline |
+| D28 | Resolved warnings are cleared (`CLEAR_WARNINGS`: plugged in, wake lock back, audio back, storage ok, visible); the list resets at each check and each new arm | Warnings accumulate | The night screen must show current problems, not history |
+| D29 | Disclaimer names no condition ("cannot diagnose or rule out any condition") | Text with "sleep apnea" | Wellness-only wording rule; the screens are checked for medical terms |
+| D30 | Screens read pure models from `src/sleep/view/`; engine services in `src/sleep/services/` | Logic in hooks | Same reason as D3: testable in Node, thin React |
 
 ## Open questions for Adam
 

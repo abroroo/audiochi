@@ -17,12 +17,21 @@ export const OUTPUT = join(root, "public/sleep-sw.js");
 
 /** Keep in step with core/config/defaults.js (model.*, capture.workletUrl, sw.scope). */
 export const SCOPE = "/sleep";
-export const SHELL = ["/sleep/debug"];
+/** Every page of the sleep app (src/app/sleep/(app)), so the app opens offline at night. */
+export const SHELL = ["/sleep", "/sleep/night", "/sleep/settings", "/sleep/onboarding", "/sleep/debug"];
 export const BYPASS = ["/sleep/spike"];
 const MODEL_META = "/models/audiochi-esc50.json";
 const SPACE = "/models/audiochi-esc50.space.json";
 const WORKLET = "/worklets/sleep-capture.js";
 const ORT = ["/ort/ort-wasm-simd-threaded.mjs", "/ort/ort-wasm-simd-threaded.wasm"];
+/** The install manifest and its icons (public/), cached so the home-screen app works offline. */
+export const APP_FILES = [
+  "/sleep.webmanifest",
+  "/sleep-icon-180.png",
+  "/sleep-icon-192.png",
+  "/sleep-icon-512.png",
+  "/sleep-icon-maskable-512.png",
+];
 
 /** Strip ES module syntax so the core can live in a classic worker script. */
 export const inlineModule = (src) =>
@@ -30,7 +39,7 @@ export const inlineModule = (src) =>
 
 export function precacheList(readPublic) {
   const meta = JSON.parse(readPublic(MODEL_META));
-  return [MODEL_META, `/models/${meta.model}`, SPACE, WORKLET, ...ORT];
+  return [MODEL_META, `/models/${meta.model}`, SPACE, WORKLET, ...ORT, ...APP_FILES];
 }
 
 export function buildSwSource(template, core, swConfig) {

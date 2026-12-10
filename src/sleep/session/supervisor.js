@@ -126,6 +126,8 @@ export function createSupervisor(input) {
     state: () => ({
       name,
       sessionId: session?.id ?? null,
+      sessionStart: session?.start ?? null,
+      nightOf: session?.nightOf ?? null,
       since,
       failure,
       warnings: [...core.warnings],

@@ -98,7 +98,9 @@ describe("simulated nights", () => {
     });
     const failures = r.log.filter((l) => l.message.includes("(RECOVERY_FAILED)"));
     expect(failures).toHaveLength(5);
-    expect(r.state.warnings.map((w) => w.code)).toContain("recoveryGaveUp");
+    // The give-up warning was shown, then cleared when the audio came back.
+    expect(r.warned).toContain("recoveryGaveUp");
+    expect(r.state.warnings.map((w) => w.code)).not.toContain("recoveryGaveUp");
     expect(r.gaps).toHaveLength(1);
     expect(r.gaps[0].cause).toBe("ended");
     expect((r.gaps[0].end - r.gaps[0].start) / MIN).toBeCloseTo(10, 0);

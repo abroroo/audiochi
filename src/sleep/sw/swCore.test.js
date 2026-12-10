@@ -181,3 +181,22 @@ describe("build-sw constants", () => {
     for (const f of ort.match(/"ort-wasm[^"]+"/g)) expect(script).toContain(`/ort/${f.slice(1)}`);
   });
 });
+
+describe("build-sw shell list", () => {
+  it("lists every page of the sleep app and its manifest and icons", () => {
+    const root = path.join(__dirname, "../../..");
+    const script = fs.readFileSync(path.join(root, "scripts/build-sw.mjs"), "utf8");
+    const app = path.join(root, "src/app/sleep/(app)");
+    const pages = fs
+      .readdirSync(app, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && fs.existsSync(path.join(app, d.name, "page.js")))
+      .map((d) => `/sleep/${d.name}`);
+    for (const p of ["/sleep", ...pages]) expect(script).toContain(`"${p}"`);
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, "public/sleep.webmanifest"), "utf8"));
+    expect(manifest).toMatchObject({ start_url: "/sleep", scope: "/sleep" });
+    for (const icon of manifest.icons) {
+      expect(script).toContain(`"${icon.src}"`);
+      expect(fs.existsSync(path.join(root, "public", icon.src))).toBe(true);
+    }
+  });
+});

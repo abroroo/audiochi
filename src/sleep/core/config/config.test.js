@@ -68,7 +68,7 @@ describe("makeConfig", () => {
     expect(cfg.events.snore.onP).toBe(0.7);
     expect(cfg.detect.smooth.size).toBe(3);
     expect(cfg.detect.gate.levelStat).toBe("p90");
-    expect(cfg.clips.keepTalk).toBe(false);
+    expect(cfg.clips.keepTalk).toBe(true); // D26: on by default
     expect(cfg.warnings.map((w) => w.path).sort()).toEqual(
       ["clips.keepTalk", "detect.gate.levelStat", "detect.smooth.size", "nope"].sort(),
     );

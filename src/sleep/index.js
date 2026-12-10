@@ -1,8 +1,8 @@
 /**
- * Engine facade (10, "Engine facade"; M2 subset): wires the web platform, storage (IndexedDB
- * records, OPFS/IDB clips), the inference worker, live capture, the clip recorder, the
- * supervisor, launch recovery and the service worker. M3 adds reports, labels, tags and
- * settings here; hooks are its only callers.
+ * Engine facade (10, "Engine facade"): wires the web platform, storage (IndexedDB records,
+ * OPFS/IDB clips), the inference worker, live capture, the clip recorder, the supervisor,
+ * launch recovery, the service worker and the services the screens use (reports, clips,
+ * labels, tags, preferences, data). Hooks in src/hooks/sleep are its only callers.
  */
 import { createBus } from "./core/bus";
 import { createClock } from "./core/clock";
@@ -16,9 +16,11 @@ import { createClassifierClient } from "./worker/client";
 import { spawnInferenceWorker } from "./worker/spawn";
 import { createSupervisor } from "./session/supervisor";
 import { createLaunchRecovery } from "./session/launchRecovery";
+import { createSessionControls } from "./session/controls";
 import { ACTIVE_STATES, STATES } from "./session/names";
 import { createClipRecorder } from "./clips/clipRecorder";
 import { createStorage } from "./store";
+import { createServices } from "./services";
 import { decodeSpace } from "../ml/space";
 
 /**
@@ -55,6 +57,8 @@ export function createSleepEngine({
   const detach = repos.attach(bus);
   const busy = () => [...ACTIVE_STATES, STATES.STOPPING].includes(supervisor.state().name);
   const sw = platform.serviceWorker({ isBusy: busy, log });
+  const services = createServices({ storage, config, clock, log, platform });
+  const { prefs, reports } = services;
 
   supervisor = createSupervisor({
     bus,
@@ -76,10 +80,11 @@ export function createSleepEngine({
         ...platform.audio,
         ...handlers,
       }),
+    // Tonight's clip recorder follows the person's settings (keep talk, retention days).
     makeClipRecorder: ({ sessionId, isDisabled }) =>
       createClipRecorder({
         bus,
-        config,
+        config: makeConfig(prefs.nightOverrides(), { log }),
         ids,
         sessionId,
         clipStore: storage.clipStore,
@@ -92,8 +97,9 @@ export function createSleepEngine({
       if (!res.ok) throw new Error(`space ${res.status}`);
       return decodeSpace(await res.json());
     },
-    afterStop: async () => {
+    afterStop: async (session) => {
       sw.applyIfIdle();
+      if (session) await reports.storeSummary(session.id);
       await storage.retention.run();
     },
   });
@@ -109,23 +115,26 @@ export function createSleepEngine({
     storage,
     config,
     platform,
+    sw,
+    ...services,
     /**
-     * Run once when the app opens: close killed sessions (maybe offer to continue one), clean
-     * up clips, and register the service worker on /sleep routes.
-     * @returns {Promise<{ closed: any[], offer: any }>}
+     * Run once when the app opens: close killed sessions (maybe offer to continue one), load
+     * the person's settings, check for eviction, clean up clips, and register the service
+     * worker on /sleep routes.
+     * @returns {Promise<{ closed: any[], offer: any, prefs: any, historyCleared: boolean }>}
      */
     async launch() {
       const result = await recovery.scan();
+      const loaded = await prefs.load();
+      const historyCleared = await services.eviction.check();
       storage.retention.run().catch((e) => log.warn("retention", e.message));
-      if (platform.path().startsWith(config.sw.scope)) await sw.register();
-      return result;
+      if (platform.path().startsWith(config.sw.scope)) {
+        await sw.register().catch((e) => log.warn("sw", e.message));
+      }
+      return { ...result, prefs: loaded, historyCleared };
     },
-    /** "Continue last night": re-open a killed session, then start it from `ready`. */
-    async continueNight(sessionId) {
-      const rec = await recovery.resume(sessionId);
-      supervisor.start({ continueSession: rec });
-    },
-    data: { exportJson: storage.exportJson, importJson: storage.importJson },
+    ...createSessionControls({ supervisor, recovery, keepAwake: platform.keepAwake, bus, log }),
+    data: { ...services.data, exportJson: storage.exportJson, importJson: storage.importJson },
     async dispose() {
       offLife();
       detach();

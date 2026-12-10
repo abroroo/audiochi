@@ -76,6 +76,7 @@ export const EFFECTS = freeze([
   "FLUSH_DETECTION",
   "STOP_CAPTURE",
   "WARN",
+  "CLEAR_WARNINGS",
   "RECOVER",
   "RETRY_WAKE",
   "SCHEDULE_RETRY",

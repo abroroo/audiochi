@@ -146,7 +146,7 @@ src/sleep/
 
 public/worklets/sleep-capture.js   built from scripts/build-worklet.mjs (inlines resampler)
 public/sleep-sw.js                 built by scripts/build-sw.mjs (gitignored); scope /sleep only
-src/app/sleep/                     page.js, night/[id]/page.js, trends/page.js,
+src/app/sleep/(app)/               page.js, night/page.js (?id=), trends/page.js (M4),
                                    settings/page.js, onboarding/page.js, layout.js
 src/app/manifest.js                PWA manifest
 src/hooks/sleep/                   useSleepEngine.js, useSessionState.js, useNightReport.js,
@@ -202,3 +202,11 @@ createSleepEngine({ platform, config, clock })
 
 Hooks create one engine per app (a module-level singleton inside `useSleepEngine`, disposed on
 `pagehide` only when no session is active).
+
+As built (M3): `services/` (reports, clip actions, labels/tags/notes, prefs, eviction notice, data
+actions; repos injected, imports core and analytics only) and `view/` (pure screen models and
+words; imports core, analytics and session names) are checked as pure folders. Hooks import only
+`src/sleep/index.js` and `src/sleep/view`; components only `src/hooks/sleep` (including
+`viewText.js`, the view layer's words); pages only components. `boundaries.test.js` enforces this,
+the file-size limits, and the wellness wording for the screens. `core/localTime.js` holds the
+zone helpers (`sessionRecord.js` re-exports them).

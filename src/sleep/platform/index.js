@@ -10,6 +10,17 @@ import { createWebLifecycle } from "./lifecycle.web";
 import { createSingleInstance } from "./singleInstance";
 import { createWebPersistence } from "./persistence.web";
 import { createSwUpdater } from "./serviceWorker.web";
+import { createInstallPrompt, createMicRequest, osFromUa } from "./install.web";
+import { createDeliver, createMarker, createObjectUrls } from "./files.web";
+
+/** localStorage can throw on access (Safari private mode, blocked storage). */
+function safeLocalStorage(g) {
+  try {
+    return g.localStorage || null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * @param {{ config: any, clock: any, g?: any }} deps  g = host global (window)
@@ -29,6 +40,9 @@ export function createWebPlatform({ config, clock, g = globalThis }) {
       const status = await nav.permissions.query({ name: "microphone" });
       return status.state;
     },
+    os: () => osFromUa(nav.userAgent, nav.maxTouchPoints),
+    install: createInstallPrompt({ win: g }),
+    requestMic: createMicRequest({ mediaDevices: nav.mediaDevices }),
     captureSource: createWebCaptureSource({ mediaDevices: nav.mediaDevices }),
     keepAwake: createWebKeepAwake({ nav }),
     power: createWebPower({ nav }),
@@ -45,6 +59,15 @@ export function createWebPlatform({ config, clock, g = globalThis }) {
     },
     fetchImpl: (url, init) => g.fetch(url, init),
     persistence: createWebPersistence({ nav }),
+    marker: createMarker({ storage: safeLocalStorage(g) }),
+    objectUrl: createObjectUrls({ URLImpl: g.URL }),
+    deliver: createDeliver({
+      nav,
+      doc: g.document,
+      URLImpl: g.URL,
+      FileImpl: g.File,
+      setTimeout: (fn, ms) => g.setTimeout(fn, ms),
+    }),
     indexedDB: { factory: g.indexedDB, KeyRange: g.IDBKeyRange },
     /** Path of the page, to register the service worker only on /sleep routes. */
     path: () => g.location?.pathname || "",

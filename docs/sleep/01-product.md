@@ -66,9 +66,10 @@ https://aasm.org/advocacy/position-statements/sleep-apps-and-devices-that-self-a
 Disclaimer (first run, report footer, settings):
 
 > This app logs sounds for personal insight only. It is not a medical device and cannot
-> diagnose or rule out any condition, including sleep apnea. Loudness is an estimate. If you
-> have loud snoring with gasping, choking, pauses in breathing, or daytime sleepiness, talk to
-> a doctor.
+> diagnose or rule out any condition. Loudness is an estimate. If you have loud snoring with
+> gasping or choking, or you are very sleepy during the day, talk to a doctor.
+
+(Changed in M3, D29: the screens name no condition.)
 
 ## Privacy promises
 
@@ -77,6 +78,6 @@ Disclaimer (first run, report footer, settings):
 | Nothing leaves the phone | No network calls after load; model and runtime precached (see 02) |
 | You see when it records | Night screen shows a recording dot and elapsed time; pause button |
 | Partners are asked | First-run consent step if others sleep in the room (07) |
-| Talk is not kept by default | `clips.keepTalk = false`: talk events are logged, no audio saved |
+| Partners are asked about talk clips | `clips.keepTalk` defaults on (D26); onboarding asks about others in the room first and has the switch; Settings too |
 | You can delete everything | Per-clip, per-night and "delete all data" in settings |
 | Clips expire | `retention.clipDays` (default 30) unless starred |

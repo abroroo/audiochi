@@ -176,6 +176,6 @@ describe("supervisor", () => {
       timers: {},
     });
     expect(() => fx.run({ type: "NOPE" })).toThrow(/no runner/);
-    expect(fx.types()).toHaveLength(23);
+    expect(fx.types()).toHaveLength(24);
   });
 });
