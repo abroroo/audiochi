@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { homeView, nightCards } from "../../sleep/view";
+import { homeView, nightCards, scoreboardView } from "../../sleep/view";
 import useSleepEngine from "./useSleepEngine";
 import useSessionState from "./useSessionState";
 import useBanners from "./useBanners";
@@ -18,6 +18,7 @@ export default function useHome() {
   const st = useSessionState(engine);
   const shell = useBanners({ engine, launch, st });
   const [nights, setNights] = useState(null);
+  const [score, setScore] = useState(null);
   const [tags, setTags] = useState([]);
   const [picked, setPicked] = useState([]);
   const [offerDismissed, setOfferDismissed] = useState(false);
@@ -27,6 +28,10 @@ export default function useHome() {
     engine?.reports.recent(7).then(
       (r) => setNights(nightCards(r)),
       () => setNights([]),
+    );
+    engine?.scoreboard.snoreLabels(7).then(
+      (labels) => setScore(scoreboardView(labels)),
+      () => setScore(null),
     );
   }, [engine]);
 
@@ -55,6 +60,7 @@ export default function useHome() {
     st,
     ...shell,
     nights,
+    score,
     tags,
     picked,
     toggleTag: (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])),

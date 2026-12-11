@@ -11,7 +11,8 @@ import { createSingleInstance } from "./singleInstance";
 import { createWebPersistence } from "./persistence.web";
 import { createSwUpdater } from "./serviceWorker.web";
 import { createInstallPrompt, createMicRequest, osFromUa } from "./install.web";
-import { createDeliver, createMarker, createObjectUrls } from "./files.web";
+import { createDeliver, createMarker, createObjectUrls, createShareFiles } from "./files.web";
+import { createCardMaker } from "./cardVideo.web";
 
 /** localStorage can throw on access (Safari private mode, blocked storage). */
 function safeLocalStorage(g) {
@@ -28,6 +29,13 @@ function safeLocalStorage(g) {
 export function createWebPlatform({ config, clock, g = globalThis }) {
   const nav = g.navigator;
   const capabilities = detectCapabilities(g);
+  const fileDeps = {
+    nav,
+    doc: g.document,
+    URLImpl: g.URL,
+    FileImpl: g.File,
+    setTimeout: (fn, ms) => g.setTimeout(fn, ms),
+  };
   return {
     capabilities,
     info: () => ({
@@ -61,13 +69,9 @@ export function createWebPlatform({ config, clock, g = globalThis }) {
     persistence: createWebPersistence({ nav }),
     marker: createMarker({ storage: safeLocalStorage(g) }),
     objectUrl: createObjectUrls({ URLImpl: g.URL }),
-    deliver: createDeliver({
-      nav,
-      doc: g.document,
-      URLImpl: g.URL,
-      FileImpl: g.File,
-      setTimeout: (fn, ms) => g.setTimeout(fn, ms),
-    }),
+    deliver: createDeliver(fileDeps),
+    shareFiles: createShareFiles(fileDeps),
+    card: createCardMaker({ g }),
     indexedDB: { factory: g.indexedDB, KeyRange: g.IDBKeyRange },
     /** Path of the page, to register the service worker only on /sleep routes. */
     path: () => g.location?.pathname || "",

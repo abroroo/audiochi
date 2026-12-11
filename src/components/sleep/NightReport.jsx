@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import useNightReport from "../../hooks/sleep/useNightReport";
 import SleepShell from "./SleepShell";
 import ReportSummary from "./ReportSummary";
+import WhoSnored from "./WhoSnored";
 import ReportCharts from "./ReportCharts";
 import QualityBox from "./QualityBox";
 import ClipList from "./ClipList";
@@ -33,6 +34,7 @@ function ReportBody({ r }) {
   return (
     <div className="flex flex-col gap-6" data-report-state={v.report.state}>
       <ReportSummary report={v.report} />
+      {!v.report.short && <WhoSnored who={v.who} />}
       {!v.report.short && <ReportCharts views={v} />}
       <QualityBox quality={v.report.quality} />
       <ClipList r={r} />

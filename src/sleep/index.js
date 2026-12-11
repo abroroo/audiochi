@@ -21,6 +21,8 @@ import { ACTIVE_STATES, STATES } from "./session/names";
 import { createClipRecorder } from "./clips/clipRecorder";
 import { createStorage } from "./store";
 import { createServices } from "./services";
+import { parseWav } from "./clips/wav";
+import { peaks } from "./clips/peaks";
 import { decodeSpace } from "../ml/space";
 
 /**
@@ -57,7 +59,8 @@ export function createSleepEngine({
   const detach = repos.attach(bus);
   const busy = () => [...ACTIVE_STATES, STATES.STOPPING].includes(supervisor.state().name);
   const sw = platform.serviceWorker({ isBusy: busy, log });
-  const services = createServices({ storage, config, clock, log, platform });
+  const wav = { decodeWav: parseWav, peaks }; // for the share card (D32)
+  const services = createServices({ storage, config, clock, log, platform, wav });
   const { prefs, reports } = services;
 
   supervisor = createSupervisor({

@@ -9,12 +9,15 @@ import { createPrefs } from "./prefs";
 import { createEvictionCheck } from "./eviction";
 import { createNightEdits } from "./nightEdits";
 import { createDataActions } from "./dataActions";
+import { createScoreboard } from "./scoreboard";
+import { createShareClip } from "./shareClip";
 
 /**
  * @param {{ storage: any, config: any, clock: any, log?: any,
- *   platform: { marker: any, objectUrl: any, deliver: Function } }} deps
+ *   platform: { marker: any, objectUrl: any, deliver: Function, card: any, shareFiles: Function },
+ *   wav: { decodeWav: Function, peaks: Function } }} deps  wav: injected from clips/ by the facade
  */
-export function createServices({ storage, config, clock, log, platform }) {
+export function createServices({ storage, config, clock, log, platform, wav }) {
   const { repos } = storage;
   const eviction = createEvictionCheck({ repos, marker: platform.marker, clock });
   return {
@@ -25,6 +28,14 @@ export function createServices({ storage, config, clock, log, platform }) {
       objectUrl: platform.objectUrl,
     }),
     night: createNightEdits({ repos, clock }),
+    scoreboard: createScoreboard({ repos }),
+    share: createShareClip({
+      clipStore: storage.clipStore,
+      maker: platform.card,
+      shareFiles: platform.shareFiles,
+      log,
+      ...wav,
+    }),
     tags: repos.tags,
     prefs: createPrefs({ repos, config }),
     eviction,

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import useNightReport from "../../hooks/sleep/useNightReport";
 import NightReport from "./NightReport";
-import { reportHook } from "./__fixtures__/views";
+import { reportHook, view } from "./__fixtures__/views";
 import { nightRecords } from "../../sleep/__fixtures__/night";
 
 jest.mock("../../hooks/sleep/useNightReport", () => ({ __esModule: true, default: jest.fn() }));
@@ -120,5 +120,51 @@ describe("NightReport", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete this night" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete this night and its clips?" }));
     expect(r.deleteNight).toHaveBeenCalled();
+  });
+
+  it("who snored: friendly empty state, then the split once clips are labelled", async () => {
+    await renderReport();
+    const who = within(screen.getByRole("region", { name: "Who snored" }));
+    expect(who.getByText(/21 snores tonight. Label a few clips/)).toBeInTheDocument();
+    const base = await reportHook();
+    const night = {
+      events: [1, 2, 3].map((n) => ({ id: `e${n}`, cls: "snore", start: 0, end: 60000 })),
+      labels: [
+        { eventId: "e1", verdict: "me" },
+        { eventId: "e2", verdict: "partner" },
+      ],
+    };
+    const views = { ...base.views, who: view.whoView(night) };
+    useNightReport.mockReturnValue({ ...base, views });
+    const { container } = render(<NightReport />);
+    expect(within(container).getByText("You 1 · Partner 1 · 1 not sure yet")).toBeInTheDocument();
+    expect(within(container).getByText("Dead heat so far")).toBeInTheDocument();
+  });
+
+  it("Share: partner clips need an explicit OK, then tap 2 shares; talk has no Share", async () => {
+    const result = { kind: "video", files: [], title: "t", text: "x" };
+    const share = {
+      prepare: jest.fn(() => null),
+      make: jest.fn(async () => result),
+      send: jest.fn(async () => "cancelled"),
+    };
+    const base = await reportHook();
+    const clips = base.views.clips.map((c, i) => (i === 0 ? { ...c, verdict: "partner" } : c));
+    useNightReport.mockReturnValue({ ...base, share, views: { ...base.views, clips } });
+    render(<NightReport />);
+    // fixture clips: snore, cough, talk; the talk clip offers no Share
+    expect(screen.getAllByRole("button", { name: "Share" })).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "Share" })[0]);
+    const panel = within(screen.getByRole("region", { name: "Share this clip" }));
+    expect(panel.getByText("Share with their OK 🙂")).toBeInTheDocument();
+    expect(share.make).not.toHaveBeenCalled();
+    fireEvent.click(panel.getByRole("button", { name: "They're OK with this" }));
+    expect(share.prepare).toHaveBeenCalled();
+    const ready = within(screen.getByRole("region", { name: "Share this clip" }));
+    expect(ready.getByRole("img", { name: /Caught you. Caught: Partner/ })).toBeInTheDocument();
+    fireEvent.click(await ready.findByRole("button", { name: "Share video" }));
+    expect(share.send).toHaveBeenCalledWith(result);
+    fireEvent.click(ready.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("region", { name: "Share this clip" })).toBeNull();
   });
 });

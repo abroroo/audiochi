@@ -46,6 +46,8 @@ export function clipRows(night, { filter = "all", review = false, withoutClips =
         id: e.id,
         event: { id: e.id, sessionId: e.sessionId, cls: e.cls },
         time: fmtClock(e.start, tz),
+        start: e.start,
+        tz,
         cls: e.cls,
         clsLabel: meta.label,
         letter: meta.letter,

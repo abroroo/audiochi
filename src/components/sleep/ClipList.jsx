@@ -1,12 +1,14 @@
 "use client";
 /** Clips of the night (07 "Clip review"): class filter, review order, one shared player. */
 import useClipPlayer from "../../hooks/sleep/useClipPlayer";
+import useShareClip from "../../hooks/sleep/useShareClip";
 import { CLIP_FILTERS, CLIP_PAGE } from "../../hooks/sleep/viewText";
 import ClipRow from "./ClipRow";
 
 /** @param {{ r: any }} props  r = useNightReport() */
 export default function ClipList({ r }) {
   const p = useClipPlayer({ clipUrl: r.clipUrl, revokeUrl: r.revokeUrl });
+  const sharing = useShareClip(r.share);
   const { rows, progress } = { rows: r.views.clips, progress: r.views.progress };
   return (
     <section aria-labelledby="clips" className="flex flex-col gap-3">
@@ -65,6 +67,7 @@ export default function ClipList({ r }) {
               onRemove={r.removeClip}
               onLabel={r.label}
               onUnlabel={r.unlabel}
+              sharing={sharing}
             />
           ))}
         </ul>

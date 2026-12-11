@@ -1,16 +1,23 @@
 "use client";
-/** One event in the clip list (07 "Clip review"): play, time scrubber, star, delete, labels. */
+/**
+ * One event in the clip list (07 "Clip review"): play, time scrubber, star, share, delete,
+ * labels.
+ */
 import { useState } from "react";
 import LabelButtons from "./LabelButtons";
+import SharePanel from "./SharePanel";
 
 const fmt = (s) => `0:${String(Math.floor(s || 0)).padStart(2, "0")}`;
 
 /**
  * @param {{ row: any, player: any, onPlay: Function, onPause: Function, onSeek: Function,
- *   onStar: Function, onRemove: Function, onLabel: Function, onUnlabel: Function }} props
+ *   onStar: Function, onRemove: Function, onLabel: Function, onUnlabel: Function,
+ *   sharing: any }} props  sharing = useShareClip()
  */
 export default function ClipRow(props) {
   const { row, player, onPlay, onPause, onSeek, onStar, onRemove, onLabel, onUnlabel } = props;
+  const { sharing } = props;
+  const shareOpen = sharing.share.id === row.id && sharing.share.state !== "idle";
   const [confirm, setConfirm] = useState(false);
   const mine = player.id === row.clipId;
   const playing = mine && player.state === "playing";
@@ -74,6 +81,17 @@ export default function ClipRow(props) {
           >
             {row.starred ? "★ Kept" : "☆ Keep"}
           </button>
+          {sharing.rule(row).allowed && (
+            <button
+              type="button"
+              className="btn btn--small"
+              aria-expanded={shareOpen}
+              disabled={shareOpen && sharing.share.state === "making"}
+              onClick={() => sharing.start(row)}
+            >
+              Share
+            </button>
+          )}
           {confirm ? (
             <button
               type="button"
@@ -88,6 +106,16 @@ export default function ClipRow(props) {
             </button>
           )}
         </div>
+      )}
+      {shareOpen && (
+        <SharePanel
+          s={sharing.share}
+          canvasRef={sharing.canvasRef}
+          onConfirm={sharing.confirm}
+          onSend={sharing.send}
+          onClose={sharing.close}
+          onRetry={sharing.confirm}
+        />
       )}
     </li>
   );

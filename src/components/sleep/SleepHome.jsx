@@ -50,7 +50,7 @@ export default function SleepHome() {
             onDismiss={h.dismissOffer}
           />
         )}
-        {vm.screen === "home" && <NightsList nights={h.nights} />}
+        {vm.screen === "home" && <NightsList nights={h.nights} score={h.score} />}
         <Disclaimer compact />
       </div>
     </SleepShell>

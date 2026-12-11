@@ -4,8 +4,11 @@ import Link from "next/link";
 
 const QUALITY = { good: "good data", fair: "fair data", poor: "poor data" };
 
-/** @param {{ nights: any[]|null }} props  null while loading */
-export default function NightsList({ nights }) {
+/**
+ * @param {{ nights: any[]|null, score?: { text: string, quip: string }|null }} props
+ *   nights null while loading; score = scoreboardView() (D31), null without labels
+ */
+export default function NightsList({ nights, score = null }) {
   if (nights === null) {
     return <div className="skeleton h-24" aria-label="Loading nights" />;
   }
@@ -38,6 +41,12 @@ export default function NightsList({ nights }) {
           {last.quality && ` · ${QUALITY[last.quality]}`}
         </span>
       </Link>
+      {score && (
+        <p className="flex items-center justify-between gap-2 border border-[var(--line)] p-3">
+          <span className="font-mono text-xs text-white/75">{score.text}</span>
+          <span className="shrink-0 text-xs text-[var(--accent)]">{score.quip}</span>
+        </p>
+      )}
       {rest.length > 0 && (
         <ul
           className="divide-y divide-[var(--line)] border border-[var(--line)]"

@@ -17,6 +17,7 @@ import {
   reportView,
   reviewProgress,
   timelineRows,
+  whoView,
 } from "../../sleep/view";
 import useSleepEngine from "./useSleepEngine";
 import useSessionState from "./useSessionState";
@@ -69,6 +70,7 @@ export default function useNightReport(rawId) {
       clips: rows,
       moreClips: more,
       progress: reviewProgress(all),
+      who: whoView(night),
     };
   }, [night, list, engine]);
 
@@ -106,6 +108,7 @@ export default function useNightReport(rawId) {
       await engine.data.deleteNight(id);
       router.push("/sleep");
     },
+    share: engine?.share ?? null,
     clipUrl: (clipId) => engine.clips.url(clipId),
     revokeUrl: (url) => engine.platform.objectUrl.revoke(url),
   };

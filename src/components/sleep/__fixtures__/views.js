@@ -36,6 +36,7 @@ export async function reportHook(
       clips,
       moreClips: 0,
       progress: view.reviewProgress(clips),
+      who: view.whoView(night),
     },
     list,
     setList: jest.fn(),
@@ -51,6 +52,7 @@ export async function reportHook(
     toggleTag: jest.fn(),
     saveNotes: jest.fn(),
     deleteNight: jest.fn(),
+    share: null,
     clipUrl: jest.fn(async () => null),
     revokeUrl: jest.fn(),
   };

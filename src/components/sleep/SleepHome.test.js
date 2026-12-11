@@ -104,6 +104,16 @@ describe("SleepHome", () => {
       "/sleep/night?id=2026-12-10",
     );
     expect(screen.getByText("2.1 min/h snoring")).toBeInTheDocument();
+    expect(screen.queryByText(/This week/)).toBeNull(); // no labels, no scoreboard
+  });
+
+  it("weekly scoreboard under last night when labels exist", () => {
+    const nights = view.nightCards([{ nightOf: "2026-12-10", start: 0, end: 1, summary: {} }]);
+    const l = (verdict) => ({ cls: "snore", verdict });
+    const score = view.scoreboardView([l("me"), l("partner"), l("partner")]);
+    renderHome(done, st("idle"), { nights, score });
+    expect(screen.getByText("This week: You 1 · Partner 2")).toBeInTheDocument();
+    expect(screen.getByText("Partner leads")).toBeInTheDocument();
   });
 
   it("hands over to the night screen while a night runs", () => {
