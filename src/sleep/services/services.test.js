@@ -33,6 +33,23 @@ describe("prefs", () => {
   });
 });
 
+describe("onboarding only on a truly empty first run (D34)", () => {
+  it("anyone with a recorded night is marked onboarded and stays so", async () => {
+    const { repos, config } = await seededRepos();
+    const prefs = createPrefs({ repos, config });
+    await prefs.load();
+    expect(await prefs.adoptReturning()).toMatchObject({ onboarded: true });
+    expect(await createPrefs({ repos, config }).load()).toMatchObject({ onboarded: true });
+  });
+
+  it("an empty store stays a first run", async () => {
+    const { repos, config } = await seededRepos([]);
+    const prefs = createPrefs({ repos, config });
+    await prefs.load();
+    expect(await prefs.adoptReturning()).toMatchObject({ onboarded: false });
+  });
+});
+
 describe("eviction notice", () => {
   it("only when a device that had nights comes back without its install record", async () => {
     expect(wasEvicted({ marker: { hadData: true }, installedAt: undefined })).toBe(true);

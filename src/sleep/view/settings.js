@@ -54,3 +54,20 @@ export function retentionOptions(current) {
   const set = new Set([...RETENTION_CHOICES, current].filter(Number.isInteger));
   return [...set].sort((a, b) => a - b);
 }
+
+/**
+ * One diagnostics line for Settings › About (D34), so a phone shows why install detection
+ * said what it said: "Installed app · display-mode standalone · standalone true ·
+ * iOS 18.4".
+ * @param {{ installed: boolean, displayMode: string, navStandalone: boolean|null,
+ *   ios: string|null }} info platform.installInfo()
+ */
+export function installLine(info) {
+  const parts = [
+    info.installed ? "Installed app" : "Browser tab",
+    `display-mode ${info.displayMode}`,
+    `standalone ${info.navStandalone === null ? "n/a" : String(info.navStandalone)}`,
+  ];
+  if (info.ios) parts.push(`iOS ${info.ios}`);
+  return parts.join(" · ");
+}

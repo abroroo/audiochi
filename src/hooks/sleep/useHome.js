@@ -5,12 +5,24 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { homeView, nightCards, scoreboardView } from "../../sleep/view";
+import {
+  heroView,
+  homeLayout,
+  homeView,
+  nightCards,
+  nightStrip,
+  scoreboardView,
+  whoView,
+} from "../../sleep/view";
 import useSleepEngine from "./useSleepEngine";
 import useSessionState from "./useSessionState";
 import useBanners from "./useBanners";
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+/** Last night's date on this device ("YYYY-MM-DD"): the strip ends there at the earliest. */
+const lastNight = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: zone() }).format(new Date(Date.now() - 864e5));
+const STRIP_NIGHTS = 7; // 7 bars keep every bar ≥ 44 px wide at 360 px (D35)
 
 export default function useHome() {
   const router = useRouter();
@@ -18,6 +30,7 @@ export default function useHome() {
   const st = useSessionState(engine);
   const shell = useBanners({ engine, launch, st });
   const [nights, setNights] = useState(null);
+  const [records, setRecords] = useState(null); // { hero, strip } once nights exist
   const [score, setScore] = useState(null);
   const [tags, setTags] = useState([]);
   const [picked, setPicked] = useState([]);
@@ -25,8 +38,13 @@ export default function useHome() {
   const prev = useRef(st.name);
 
   const loadNights = useCallback(() => {
-    engine?.reports.recent(7).then(
-      (r) => setNights(nightCards(r)),
+    engine?.reports.recent(STRIP_NIGHTS).then(
+      async (r) => {
+        const strip = nightStrip(r, { endNightOf: lastNight(), days: STRIP_NIGHTS });
+        const night = r[0] ? await engine.reports.night(r[0].nightOf).catch(() => null) : null;
+        setRecords(r[0] ? { hero: heroView(r[0], night && whoView(night)), strip } : null);
+        setNights(nightCards(r));
+      },
       () => setNights([]),
     );
     engine?.scoreboard.snoreLabels(7).then(
@@ -53,13 +71,15 @@ export default function useHome() {
     }
   }, [st.name, st.nightOf, router]);
 
-  const vm = homeView({ launch, st, tz: zone(), offerDismissed });
+  const vm = homeView({ launch, st, tz: zone(), offerDismissed, os: engine?.platform.os() });
   const sup = engine?.supervisor;
   return {
     vm,
     st,
     ...shell,
     nights,
+    layout: homeLayout(vm, nights),
+    records,
     score,
     tags,
     picked,

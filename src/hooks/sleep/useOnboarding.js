@@ -44,6 +44,8 @@ export default function useOnboarding() {
     setPartner,
     setKeepTalk,
     next: () => setStep((s) => nextStep(s)),
+    // never trap anyone on the install step (D34): move on, whatever detection said
+    alreadyInstalled: () => setStep("about"),
     back: () => setStep((s) => prevStep(s) ?? s),
     install: async () => {
       const r = await p.install.prompt();

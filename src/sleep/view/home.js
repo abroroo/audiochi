@@ -19,15 +19,17 @@ const CHECKS = [
 /**
  * @param {string} name supervisor state
  * @param {string[]} codes warning codes
+ * @param {string} [os] "ios" names the Home Screen icon in the install row (D34)
  * @returns {{ key: string, label: string, status: "pending"|"ok"|"warn"|"info",
  *   note: string }[]}
  */
-export function checklist(name, codes) {
+export function checklist(name, codes, os = "other") {
   return CHECKS.map((c) => {
     if (name === STATES.CHECKING)
       return { key: c.key, label: c.label, status: "pending", note: "" };
     const hit = c.codes.find((x) => codes.includes(x));
-    const copy = hit ? warningCopy(hit) : null;
+    const ios = os === "ios" && hit === "notInstalled";
+    const copy = hit ? warningCopy(ios ? "notInstalledIos" : hit) : null;
     return {
       key: c.key,
       label: c.label,
@@ -68,9 +70,10 @@ export function banners({ historyCleared, updatePending, codes }) {
 
 /**
  * @param {{ launch: { status: string, offer?: any, error?: string }, st: any, tz: string,
- *   offerDismissed?: boolean }} input  st = supervisor state(), tz = the device's zone
+ *   offerDismissed?: boolean, os?: string }} input  st = supervisor state(), tz = the
+ *   device's zone, os = platform os() for the install wording
  */
-export function homeView({ launch, st, tz, offerDismissed = false }) {
+export function homeView({ launch, st, tz, offerDismissed = false, os = "other" }) {
   if (launch.status === "pending") return { screen: "loading" };
   if (launch.status === "error") {
     return { screen: "home", mode: "failed", failure: failureCopy("storage"), warnings: [] };
@@ -102,7 +105,7 @@ export function homeView({ launch, st, tz, offerDismissed = false }) {
     return {
       ...base,
       mode: "ready",
-      checklist: checklist(st.name, checkCodes),
+      checklist: checklist(st.name, checkCodes, os),
       // only what the checklist does not already show
       warnings: checkCodes.filter((c) => !inList.includes(c)).map(warningCopy),
     };

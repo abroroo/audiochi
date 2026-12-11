@@ -10,8 +10,11 @@ const st = (name, extra = {}) => ({ name, since: 0, warnings: [], failure: null,
 const done = { status: "done", offer: null };
 
 function renderHome(launch, state, extra = {}) {
+  const vm = view.homeView({ launch, st: state, tz: "Europe/Berlin" });
   const h = {
-    vm: view.homeView({ launch, st: state, tz: "Europe/Berlin" }),
+    vm,
+    layout: view.homeLayout(vm, extra.nights ?? []),
+    records: null,
     banners: [],
     onAction: jest.fn(),
     nights: [],
@@ -120,4 +123,55 @@ describe("SleepHome", () => {
     renderHome(done, st("recording"));
     expect(screen.getByText("night screen")).toBeInTheDocument();
   });
+
+  it("returning user: records first, bars open nights, sticky Start tonight runs the checks", () => {
+    const recent = ["2026-12-10", "2026-12-08"].map((nightOf, i) => ({
+      nightOf,
+      start: 0,
+      end: 8 * 3600000,
+      summary: { snoreMinutesPerHour: 6 - i * 4, snoreEpisodes: 3, coughCount: 1, coveragePct: 97 },
+    }));
+    const nights = view.nightCards(recent);
+    const records = {
+      hero: view.heroView(recent[0], { empty: false, line: "You 1 · Partner 2 · 3 not sure yet" }),
+      strip: view.nightStrip(recent, { endNightOf: "2026-12-10" }),
+    };
+    const score = { text: "This week: You 1 · Partner 2", quip: "Partner leads" };
+    const h = renderHome(done, st("idle"), { nights, records, score });
+    expect(screen.queryByRole("button", { name: "Start night" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Thu 10 Dec.*6.0.*You 1 · Partner 2/ })).toHaveAttribute(
+      "href",
+      "/sleep/night?id=2026-12-10",
+    );
+    expect(screen.getByRole("link", { name: "Tue 8 Dec: 2.0 min/h" })).toHaveAttribute(
+      "href",
+      "/sleep/night?id=2026-12-08",
+    );
+    expect(screen.getByRole("img", { name: "Wed 9 Dec: no recording" })).toBeInTheDocument();
+    expect(screen.getByText("2 of 7 nights recorded")).toBeInTheDocument();
+    expect(screen.getByText("Partner leads")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See all nights" })).toHaveAttribute(
+      "href",
+      "/sleep/nights",
+    );
+    window.scrollTo = jest.fn();
+    fireEvent.click(screen.getByRole("button", { name: "Start tonight" }));
+    expect(h.check).toHaveBeenCalled();
+  });
+
+  it("returning user starting: only checks that need attention, no sticky bar", () => {
+    const recent = [{ nightOf: "2026-12-10", start: 0, end: 1, summary: {} }];
+    const records = {
+      hero: view.heroView(recent[0], null),
+      strip: view.nightStrip(recent, { endNightOf: "2026-12-10" }),
+    };
+    const ready = st("ready", { warnings: [{ code: "notCharging" }] });
+    renderHome(done, ready, { nights: view.nightCards(recent), records });
+    const checks = screen.getByRole("list", { name: "Checks" });
+    expect(checks.querySelectorAll("li")).toHaveLength(1);
+    expect(checks).toHaveTextContent("Charging");
+    expect(screen.queryByRole("button", { name: "Start tonight" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Start recording" })).toBeInTheDocument();
+  });
 });
+

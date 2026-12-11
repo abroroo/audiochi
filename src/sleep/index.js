@@ -128,7 +128,8 @@ export function createSleepEngine({
      */
     async launch() {
       const result = await recovery.scan();
-      const loaded = await prefs.load();
+      await prefs.load();
+      const loaded = await prefs.adoptReturning();
       const historyCleared = await services.eviction.check();
       storage.retention.run().catch((e) => log.warn("retention", e.message));
       if (platform.path().startsWith(config.sw.scope)) {

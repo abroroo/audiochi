@@ -13,9 +13,14 @@ export default function OnboardingInstall({ o }) {
       title="Install it first"
       primary={o.canInstall ? { text: "Install", onClick: o.install } : null}
       secondary={
-        <button type="button" className="btn w-full" onClick={o.next}>
-          Continue in the browser anyway
-        </button>
+        <>
+          <button type="button" className="btn w-full" onClick={o.alreadyInstalled}>
+            I&apos;ve already installed it
+          </button>
+          <button type="button" className="btn w-full" onClick={o.next}>
+            Continue in browser
+          </button>
+        </>
       }
     >
       <p>
@@ -30,6 +35,12 @@ export default function OnboardingInstall({ o }) {
           <li key={s}>{s}</li>
         ))}
       </ol>
+      {o.os === "ios" && (
+        <p className="border border-[var(--line)] p-3 text-white/75">
+          Already installed? Open Sleep from your Home Screen icon. This Safari tab keeps its own
+          data, separate from the app.
+        </p>
+      )}
     </OnboardingFrame>
   );
 }

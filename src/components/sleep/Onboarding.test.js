@@ -30,12 +30,15 @@ function renderStep(step, extra = {}) {
 }
 
 describe("Onboarding", () => {
-  it("install: iPhone steps, continue in the browser; Android shows Install", () => {
-    const o = renderStep("install");
+  it("install: iPhone steps, two ways on (never a trap); Android shows Install", () => {
+    const o = renderStep("install", { alreadyInstalled: jest.fn() });
     expect(screen.getByText("Step 1 of 5")).toBeInTheDocument();
     expect(screen.getByText("Choose Add to Home Screen.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Continue in the browser anyway" }));
+    expect(screen.getByText(/Open Sleep from your Home Screen icon/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue in browser" }));
     expect(o.next).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "I've already installed it" }));
+    expect(o.alreadyInstalled).toHaveBeenCalled();
     const a = renderStep("install", { os: "android", canInstall: true });
     fireEvent.click(screen.getByRole("button", { name: "Install" }));
     expect(a.install).toHaveBeenCalled();

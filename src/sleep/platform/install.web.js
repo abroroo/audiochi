@@ -12,6 +12,14 @@ export function osFromUa(ua = "", maxTouchPoints = 0) {
   return "other";
 }
 
+/** "18.4" from an iPhone/iPad user agent (iPadOS desktop mode: Safari's Version/), or null. */
+export function iosVersion(ua = "", maxTouchPoints = 0) {
+  const os = /(?:iPhone|iPad|iPod)[^)]* OS (\d+)_(\d+)/.exec(ua);
+  if (os) return `${os[1]}.${os[2]}`;
+  const ipad = /Macintosh/.test(ua) && maxTouchPoints > 1 && /Version\/(\d+\.\d+)/.exec(ua);
+  return ipad ? ipad[1] : null;
+}
+
 /** @param {{ win: any }} deps */
 export function createInstallPrompt({ win }) {
   let deferred = null;

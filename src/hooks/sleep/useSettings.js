@@ -4,7 +4,13 @@
  * export / import, delete all data. Each action reports its own status line.
  */
 import { useCallback, useEffect, useState } from "react";
-import { importError, importText, retentionOptions, storageRows } from "../../sleep/view";
+import {
+  importError,
+  importText,
+  installLine,
+  retentionOptions,
+  storageRows,
+} from "../../sleep/view";
 import useSleepEngine from "./useSleepEngine";
 import useSessionState from "./useSessionState";
 import useBanners from "./useBanners";
@@ -44,6 +50,7 @@ export default function useSettings() {
     prefs,
     storage,
     status,
+    diagnostics: engine ? installLine(engine.platform.installInfo()) : null,
     recording,
     retentionOptions: retentionOptions(prefs?.clipDays),
     setClipDays: guard("clips", async (days) => {

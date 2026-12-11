@@ -6,17 +6,25 @@ import TagChips from "./TagChips";
 
 /**
  * @param {{ mode: "checking"|"ready", checklist: any[], warnings: any[], tags: any[],
- *   picked: string[], onToggleTag: Function, onStart: Function, onCancel: Function }} props
+ *   picked: string[], onToggleTag: Function, onStart: Function, onCancel: Function,
+ *   onlyIssues?: boolean }} props  onlyIssues: list only checks that need attention (D35)
  */
 export default function ReadyCard(props) {
   const { mode, checklist, warnings, tags, picked, onToggleTag, onStart, onCancel } = props;
   const checking = mode === "checking";
+  const issues = props.onlyIssues ? checklist.filter((c) => c.status !== "ok") : checklist;
+  const showList = !props.onlyIssues || (!checking && issues.length > 0);
   return (
     <section aria-labelledby="checks" className="flex flex-col gap-4">
       <h2 id="checks" className="panel-label">
         {checking ? "Checking the phone…" : "Ready"}
       </h2>
-      <CheckList items={checklist} />
+      {showList && <CheckList items={issues} />}
+      {props.onlyIssues && !checking && issues.length === 0 && (
+        <p className="text-sm text-white/70">
+          All checks passed. Pick tags if you like, then start.
+        </p>
+      )}
       {!checking && warnings.length > 0 && (
         <ul className="flex flex-col gap-2" aria-label="Warnings">
           {warnings.map((w) => (

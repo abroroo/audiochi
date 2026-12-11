@@ -2,7 +2,7 @@
  * Picks the web adapters once, at startup, and hands them down. No other engine module checks
  * the platform. A Capacitor build would replace captureSource and keepAwake here, nothing else.
  */
-import { detectCapabilities } from "./capabilities";
+import { detectCapabilities, displayMode } from "./capabilities";
 import { createWebCaptureSource } from "./captureSource.web";
 import { createWebKeepAwake } from "./keepAwake.web";
 import { createWebPower } from "./power.web";
@@ -10,7 +10,7 @@ import { createWebLifecycle } from "./lifecycle.web";
 import { createSingleInstance } from "./singleInstance";
 import { createWebPersistence } from "./persistence.web";
 import { createSwUpdater } from "./serviceWorker.web";
-import { createInstallPrompt, createMicRequest, osFromUa } from "./install.web";
+import { createInstallPrompt, createMicRequest, iosVersion, osFromUa } from "./install.web";
 import { createDeliver, createMarker, createObjectUrls, createShareFiles } from "./files.web";
 import { createCardMaker } from "./cardVideo.web";
 
@@ -49,6 +49,13 @@ export function createWebPlatform({ config, clock, g = globalThis }) {
       return status.state;
     },
     os: () => osFromUa(nav.userAgent, nav.maxTouchPoints),
+    /** Why the app thinks it is installed or not (Settings › About, D34). */
+    installInfo: () => ({
+      installed: capabilities.has.standalone,
+      displayMode: displayMode(g),
+      navStandalone: nav.standalone === undefined ? null : !!nav.standalone,
+      ios: iosVersion(nav.userAgent, nav.maxTouchPoints),
+    }),
     install: createInstallPrompt({ win: g }),
     requestMic: createMicRequest({ mediaDevices: nav.mediaDevices }),
     captureSource: createWebCaptureSource({ mediaDevices: nav.mediaDevices }),

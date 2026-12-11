@@ -193,7 +193,7 @@ describe("build-sw shell list", () => {
       .map((d) => `/sleep/${d.name}`);
     for (const p of ["/sleep", ...pages]) expect(script).toContain(`"${p}"`);
     const manifest = JSON.parse(fs.readFileSync(path.join(root, "public/sleep.webmanifest"), "utf8"));
-    expect(manifest).toMatchObject({ start_url: "/sleep", scope: "/sleep" });
+    expect(manifest).toMatchObject({ start_url: "/sleep?src=pwa", id: "/sleep", scope: "/sleep" });
     for (const icon of manifest.icons) {
       expect(script).toContain(`"${icon.src}"`);
       expect(fs.existsSync(path.join(root, "public", icon.src))).toBe(true);

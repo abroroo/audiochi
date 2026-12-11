@@ -3,7 +3,7 @@
   "short_name": "Sleep",
   "description": "Logs snoring, coughs and sleep talk through the night, on your phone only.",
   "id": "/sleep",
-  "start_url": "/sleep",
+  "start_url": "/sleep?src=pwa",
   "scope": "/sleep",
   "display": "standalone",
   "orientation": "portrait",

@@ -32,6 +32,9 @@ export default function SleepSettings() {
             About
           </h2>
           <Disclaimer />
+          {s.diagnostics && (
+            <p className="break-words font-mono text-[11px] text-white/45">{s.diagnostics}</p>
+          )}
         </section>
       </div>
     </SleepShell>

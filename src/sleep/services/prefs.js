@@ -35,6 +35,15 @@ export function createPrefs({ repos, config }) {
       return { ...cache };
     },
     current: () => ({ ...cache }),
+    /**
+     * Onboarding is only for a truly empty first run (D34): anyone with a recorded session is
+     * marked onboarded, so a lost flag (new install, import, cleared setting) never traps them.
+     */
+    async adoptReturning() {
+      if (cache.onboarded) return { ...cache };
+      const any = await repos.sessions.list({ limit: 1 });
+      return any.length ? this.set("onboarded", true) : { ...cache };
+    },
     /** Config overrides for tonight's clip recorder. */
     nightOverrides: () => ({
       clips: { keepTalk: !!cache.keepTalk },

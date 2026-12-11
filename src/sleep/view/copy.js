@@ -43,6 +43,11 @@ export const WARNINGS = {
     fix: "Add to Home Screen so your nights are kept and the screen stays on.",
     tone: "info",
   },
+  notInstalledIos: {
+    text: "Running in a Safari tab",
+    fix: "Open Sleep from your Home Screen icon. A Safari tab keeps separate data.",
+    tone: "info",
+  },
   notPersisted: {
     text: "Storage may be cleared by the browser",
     fix: "Export your data now and then (Settings).",
