@@ -49,7 +49,8 @@ export function createWrapped({ clipStore, maker, clipAudio, decodeWav, peaks, s
      *   reduced?: boolean, onProgress?: (p: number) => void }} o
      */
     async make(o) {
-      const { slides, layouts, timeline, share, fps, prep = null, canvas, reduced, onProgress } = o;
+      const { slides, layouts, timeline, share, fps, prep = null, canvas, reduced, art } = o;
+      const { onProgress } = o;
       try {
         const wavs = await Promise.all(slides.map((s) => s.clip && loadWav(s.clip.clipId)));
         const waveOf = (w, i) => {
@@ -62,7 +63,8 @@ export function createWrapped({ clipStore, maker, clipAudio, decodeWav, peaks, s
         if (prep) {
           try {
             const v = await maker.video({
-              ...{ prep, canvas, layouts, peaks: bars, timeline, audio, fps, reduced, onProgress },
+              ...{ prep, canvas, layouts, peaks: bars, timeline, audio, fps, reduced, art },
+              onProgress,
             });
             const name = `${share.fileBase}.${v.ext}`;
             return { ...base, kind: "video", files: [{ blob: v.blob, name }] };

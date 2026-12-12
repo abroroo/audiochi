@@ -68,6 +68,17 @@ describe("drawSlide", () => {
   });
 });
 
+describe("landscape art on a slide (D38)", () => {
+  it("draws the terrain canvas into the slide's art box", () => {
+    const ctx = document.createElement("canvas").getContext("2d");
+    const art = document.createElement("canvas");
+    const land = slideLayout(slide(1, { eyebrow: "Your night as a", big: "mountain range", landscape: true }));
+    drawSlide(ctx, land, { t: 2, art });
+    const img = ctx.__getEvents().find((e) => e.type === "drawImage");
+    expect(img.props).toMatchObject({ dx: 0, dy: land.art.y });
+  });
+});
+
 describe("wrapped maker", () => {
   it("the outro as a PNG with full segments", async () => {
     const canvas = document.createElement("canvas");

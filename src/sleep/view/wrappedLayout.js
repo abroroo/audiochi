@@ -33,18 +33,21 @@ export function slideLayout(s, size = STORY, { withClip = true } = {}) {
     align: "left",
     delay,
   });
-  const bigSize = fitSize(s.big, 132, 9);
+  // a landscape slide (D38) puts its words above and below the terrain
+  const land = !!s.landscape;
+  const [eyeY, bigY, lineY] = land ? [0.1, 0.17, 0.88] : [0.2, 0.33, 0.52];
+  const bigSize = fitSize(s.big, land ? 96 : 132, 9);
   const accent = s.theme.accent;
   const eyebrow = s.eyebrow.toUpperCase();
   const texts = [
-    text("eyebrow", eyebrow, 0.2, fitSize(eyebrow, 30, 30), 700, accent, MONO, 0),
-    text("big", s.big, 0.33, bigSize, 800, "#ffffff", SANS, 0.12),
+    text("eyebrow", eyebrow, eyeY, fitSize(eyebrow, 30, 30), 700, accent, MONO, 0),
+    text("big", s.big, bigY, bigSize, 800, "#ffffff", SANS, 0.12),
   ];
-  const unitY = 0.33 + bigSize / h + 0.03;
+  const unitY = bigY + bigSize / h + 0.03;
   if (s.unit) texts.push(text("unit", s.unit, unitY, 44, 700, accent, SANS, 0.24));
   s.lines.forEach((line, i) => {
     const px = fitSize(line, 34, 34);
-    texts.push(text(`line${i}`, line, 0.52 + i * 0.05, px, 500, LINE, SANS, 0.36 + i * 0.1));
+    texts.push(text(`line${i}`, line, lineY + i * 0.05, px, 500, LINE, SANS, 0.36 + i * 0.1));
   });
   texts.push(text("tag", "audiochi sleep", 0.94, 26, 700, TAG, MONO, 0));
   const clip = withClip && s.clip;
@@ -59,6 +62,7 @@ export function slideLayout(s, size = STORY, { withClip = true } = {}) {
       ? { x: pad, y: Math.round(h * 0.66), w: w - 2 * pad, h: Math.round(h * 0.14), bars: 40 }
       : null,
     segments: { x: pad / 2, y: Math.round(h * 0.035), w: w - pad, h: 6, gap: 8 },
+    art: land ? { x: 0, y: Math.round(h * 0.25), w, h: Math.round(h * 0.58) } : null,
   };
 }
 

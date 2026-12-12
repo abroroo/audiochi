@@ -24,10 +24,11 @@ function drawSegments(ctx, L, seg) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {any} L slideLayout()
  * @param {{ t: number, clipP?: number, peaks?: number[]|null, reduced?: boolean,
- *   seg?: { index: number, count: number, progress: number } }} f
- *   t = seconds into the slide, clipP = clip play progress 0..1
+ *   seg?: { index: number, count: number, progress: number }, art?: any }} f
+ *   t = seconds into the slide, clipP = clip play progress 0..1, art = a canvas drawn in
+ *   L.art (the night landscape, D38)
  */
-export function drawSlide(ctx, L, { t, clipP = 0, peaks = null, reduced = false, seg }) {
+export function drawSlide(ctx, L, { t, clipP = 0, peaks = null, reduced = false, seg, art }) {
   ctx.globalAlpha = 1;
   ctx.fillStyle = L.bg;
   ctx.fillRect(0, 0, L.width, L.height);
@@ -37,6 +38,12 @@ export function drawSlide(ctx, L, { t, clipP = 0, peaks = null, reduced = false,
   glow.addColorStop(1, `${L.accent}00`);
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, L.width, L.height);
+  if (L.art && art) {
+    ctx.save();
+    ctx.globalAlpha = reduced ? 1 : ease(Math.min(1, Math.max(0, t / 0.8)));
+    ctx.drawImage(art, L.art.x, L.art.y, L.art.w, L.art.h);
+    ctx.restore();
+  }
   if (seg) drawSegments(ctx, L, seg);
   for (const item of L.texts) {
     const k = reduced ? 1 : ease(Math.min(1, Math.max(0, (t - item.delay) / 0.6)));

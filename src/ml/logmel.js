@@ -53,7 +53,7 @@ export function melFilterbank({ sampleRate, nFft, nMels, fMin, fMax }) {
 
 // --- Radix-2 real FFT power spectrum ----------------------------------------------------------
 
-function makeFft(n) {
+export function makeFft(n) {
   if ((n & (n - 1)) !== 0) throw new Error(`FFT size must be a power of two, got ${n}`);
   const levels = Math.log2(n);
   const rev = new Uint32Array(n);

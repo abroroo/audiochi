@@ -13,6 +13,7 @@ import {
   weekWrapped,
 } from "../../sleep/view";
 import useSleepEngine from "./useSleepEngine";
+import useLandscapeArt from "./useLandscapeArt";
 
 async function loadStory(engine, kind, id) {
   const recent = await engine.reports.recent(14);
@@ -51,12 +52,14 @@ export default function useWrapped(q) {
   }, [engine, kind, id]);
 
   const layouts = useMemo(() => s.story?.slides.map((x) => slideLayout(x)) ?? [], [s.story]);
+  const art = useLandscapeArt(engine, s.story?.grid ?? null);
   return {
     ...s,
     kind,
     layouts,
     api: engine?.wrapped ?? null,
     draw: engine?.platform.drawSlide ?? null,
+    art,
     close: () => (window.history.length > 1 ? router.back() : router.push("/sleep")),
   };
 }

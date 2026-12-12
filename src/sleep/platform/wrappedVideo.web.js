@@ -27,17 +27,19 @@ export function createWrappedMaker({ g, recorder = createRecorder({ g }) }) {
      * @param {{ prep: any, canvas?: any, layouts: any[], peaks: (number[]|null)[],
      *   timeline: { parts: { start: number, dur: number, clip: boolean }[], total: number },
      *   audio: { index: number, wav: any }[], fps: number, reduced?: boolean,
-     *   onProgress?: (p: number) => void }} o
+     *   art?: (index: number, t: number) => any, onProgress?: (p: number) => void }} o
      * @returns {Promise<{ blob: Blob, ext: string }>}
      */
-    video({ prep, canvas, layouts, peaks, timeline, audio, fps, reduced = false, onProgress }) {
+    video(o) {
+      const { prep, canvas, layouts, peaks, timeline, audio, fps, reduced = false, art } = o;
       const { parts, total } = timeline;
       const draw = (c2d, t) => {
         const i = partAt(parts, t);
         const local = t - parts[i].start;
         const clipP = parts[i].clip ? clamp((local - CLIP_LEAD) / (parts[i].dur - CLIP_LEAD)) : 0;
         const seg = { index: i, count: parts.length, progress: clamp(local / parts[i].dur) };
-        drawSlide(c2d, layouts[i], { t: local, clipP, peaks: peaks[i], reduced, seg });
+        const pic = layouts[i].art && art ? art(i, local) : null;
+        drawSlide(c2d, layouts[i], { t: local, clipP, peaks: peaks[i], reduced, seg, art: pic });
       };
       return recorder.record({
         prep,
@@ -52,7 +54,7 @@ export function createWrappedMaker({ g, recorder = createRecorder({ g }) }) {
           dur: Math.max(0.1, parts[index].dur - CLIP_LEAD),
         })),
         draw,
-        onProgress,
+        onProgress: o.onProgress,
       });
     },
 

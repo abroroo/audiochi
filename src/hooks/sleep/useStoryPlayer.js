@@ -13,8 +13,11 @@ const reducedMotion = () =>
   typeof window !== "undefined" &&
   !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 
-/** @param {{ slides: any[], layouts: any[], api: any, draw: Function|null }} o */
-export default function useStoryPlayer({ slides, layouts, api, draw }) {
+/**
+ * @param {{ slides: any[], layouts: any[], api: any, draw: Function|null,
+ *   art?: ((index: number, t: number) => any)|null }} o  art = the landscape frames (D38)
+ */
+export default function useStoryPlayer({ slides, layouts, api, draw, art = null }) {
   const canvasRef = useRef(null);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -66,7 +69,9 @@ export default function useStoryPlayer({ slides, layouts, api, draw }) {
       const clipP = clipSec ? Math.min(1, Math.max(0, heard / clipSec)) : 0;
       const seg = { index, count, progress: Math.min(1, r.t / hold) };
       const ctx = canvasRef.current?.getContext("2d");
-      if (ctx) draw(ctx, layouts[index], { t: r.t, clipP, peaks: r.clip?.peaks, reduced, seg });
+      const pic = s.landscape && art ? art(index, r.t) : null;
+      const frameData = { t: r.t, clipP, peaks: r.clip?.peaks, reduced, seg, art: pic };
+      if (ctx) draw(ctx, layouts[index], frameData);
       if (r.t >= hold && !paused && !ended) {
         if (index < count - 1) go(index + 1);
         else setEnded(true);
@@ -75,7 +80,7 @@ export default function useStoryPlayer({ slides, layouts, api, draw }) {
     };
     id = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(id);
-  }, [draw, slides, layouts, index, paused, ended, count, go]);
+  }, [draw, art, slides, layouts, index, paused, ended, count, go]);
 
   useEffect(() => () => run.current.handle?.stop(), []);
 

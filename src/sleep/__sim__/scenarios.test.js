@@ -22,6 +22,8 @@ describe("simulated nights", () => {
     expect(r.gaps).toEqual([]);
     expect(covered(r)).toBeGreaterThan(8 * 3600 - 1);
     expect(r.minutes).toHaveLength(8 * 60);
+    // every minute carries its spectrum for the night landscape (D38)
+    expect(r.minutes.every((m) => typeof m.spectrum === "string" && m.spectrum.length === 44)).toBe(true);
     // Quiet windows are still sampled (one in 30), so "nothing happened" is measured.
     expect(sum(r, "windowsClassified")).toBeGreaterThan(900);
     expect(sum(r, "windowsClassified")).toBeLessThan(1000);

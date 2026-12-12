@@ -21,3 +21,4 @@ export * from "./persona";
 export * from "./wrapped";
 export * from "./wrappedWeek";
 export * from "./wrappedLayout";
+export * from "./landscape";

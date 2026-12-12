@@ -5,13 +5,16 @@
  */
 import { createHistogram } from "../detect/histogram";
 import { bandOf, emptyBands } from "../detect/bands";
+import { createSpectrumMeter } from "../detect/spectrum";
+import { encodeSpectrum } from "./spectrum";
 
 const MINUTE = 60000;
 const round1 = (x) => (Number.isFinite(x) ? Math.round(x * 10) / 10 : null);
 
 /**
  * @param {{ config: any, sessionId: string, onMinute: (m: object) => void }} deps
- * @returns {{ pushBlock(b: { at: number, dbfs: number, floorDb: number }): void,
+ * @returns {{ pushBlock(b: { at: number, dbfs: number, floorDb: number,
+ *     pcm?: Float32Array }): void,
  *   pushWindow(w: { at: number, classified: boolean, unknown: boolean, skipped: boolean,
  *     activeCls: string|null, snrDb: number }): void,
  *   pushEventOpen(cls: string, at: number): void, closeUpTo(t: number): void, flush(): void }}
@@ -25,6 +28,12 @@ export function createMinuteAggregator({ config, sessionId, onMinute }) {
   /** @type {Map<number, any>} */
   const open = new Map();
   const spareHists = [];
+  // per-minute spectrum (D38): one frame every `everyBlocks` blocks, mean dB per band
+  const land = config.landscape;
+  const meter = land?.bands
+    ? createSpectrumMeter({ sampleRate: config.capture.modelRate, ...land })
+    : null;
+  let tick = 0;
 
   function acc(at) {
     const t = Math.floor(at / MINUTE) * MINUTE;
@@ -45,6 +54,8 @@ export function createMinuteAggregator({ config, sessionId, onMinute }) {
         secondsByClass: Object.fromEntries(classes.map((c) => [c, 0])),
         eventsByClass: Object.fromEntries(classes.map((c) => [c, 0])),
         snoreBandSec: emptyBands(),
+        spec: meter ? new Float64Array(meter.bands) : null,
+        specN: 0,
       };
       open.set(t, a);
     }
@@ -69,14 +80,20 @@ export function createMinuteAggregator({ config, sessionId, onMinute }) {
       eventsByClass: a.eventsByClass,
       snoreBandSec: a.snoreBandSec,
     };
+    if (a.specN) record.spectrum = encodeSpectrum(a.spec.map((x) => x / a.specN), land);
     a.hist.clear();
     spareHists.push(a.hist);
     if (a.blocks > 0 || a.windows > 0) onMinute(record);
   }
 
   return {
-    pushBlock({ at, dbfs, floorDb }) {
+    pushBlock({ at, dbfs, floorDb, pcm }) {
       const a = acc(at - 1); // a block stamped at its end belongs to the minute it ends in
+      if (meter && pcm && tick++ % land.everyBlocks === 0) {
+        const db = meter.push(pcm);
+        for (let i = 0; i < db.length; i++) a.spec[i] += db[i];
+        a.specN++;
+      }
       a.blocks++;
       a.energy += 10 ** (dbfs / 10);
       if (dbfs > a.maxDb) a.maxDb = dbfs;

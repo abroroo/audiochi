@@ -17,7 +17,22 @@ const byId = (w, id) => w.slides.find((s) => s.id === id);
 describe("your night, wrapped (D36)", () => {
   it("every slide from real data, in order, each with its own theme", async () => {
     const { w } = await story();
-    expect(ids(w)).toEqual(["intro", "snore", "loudest", "who", "hours", "persona", "outro"]);
+    expect(ids(w)).toEqual([
+      "intro",
+      "landscape",
+      "snore",
+      "loudest",
+      "who",
+      "hours",
+      "persona",
+      "outro",
+    ]);
+    expect(byId(w, "landscape")).toMatchObject({
+      big: "mountain range",
+      lines: ["Bass to treble, 23:00 → 07:00"],
+      landscape: true,
+    });
+    expect(w.grid.rows).toHaveLength(480);
     expect(byId(w, "intro")).toMatchObject({
       eyebrow: "Your night, wrapped",
       big: "Thu 10 Dec",
@@ -46,9 +61,14 @@ describe("your night, wrapped (D36)", () => {
     expect(byId(w, "outro").lines).toContain("Partner wins");
   });
 
+  it("an old night's landscape says it is loudness only", async () => {
+    const { w } = await story([nightRecords({ spectrum: false })]);
+    expect(byId(w, "landscape").lines).toEqual(["Loudness only (recorded before landscapes)"]);
+  });
+
   it("missing data drops slides: a quiet night has no snore, loudest or who slides", async () => {
     const { w } = await story([nightRecords({ snore: false })]);
-    expect(ids(w)).toEqual(["intro", "snore", "hours", "persona", "outro"]);
+    expect(ids(w)).toEqual(["intro", "landscape", "snore", "hours", "persona", "outro"]);
     expect(byId(w, "snore").big).toBe("0");
     expect(byId(w, "persona").big).toBe("The Silent Type");
     const short = await story([nightRecords({ hours: 0.1, gapAt: null, events: false })]);

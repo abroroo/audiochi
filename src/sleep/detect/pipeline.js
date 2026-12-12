@@ -118,7 +118,7 @@ export function createPipeline(deps) {
       const { floorDb } = floor.push(dbfs);
       const onset = onsets.push(dbfs, floorDb, at - blockMs);
       if (onset !== null) onsetLog.add(onset);
-      aggregator.pushBlock({ at, dbfs, floorDb });
+      aggregator.pushBlock({ at, dbfs, floorDb, pcm });
       const cut = windower.push(pcm, at, dbfs, floorDb);
       if (cut) queue.push(cut);
       return dbfs;

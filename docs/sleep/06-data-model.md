@@ -59,7 +59,12 @@ knows store names.
  *   floorDb, leqDb, l10Db, maxDb, coveredSec, windows, windowsClassified,
  *   windowsUnknown, windowsSkipped,
  *   secondsByClass: Record<string, number>, eventsByClass: Record<string, number>,
- *   snoreBandSec: { quiet, light, loud, veryLoud } }} MinuteRecord */
+ *   snoreBandSec: { quiet, light, loud, veryLoud },
+ *   spectrum?: string }} MinuteRecord */
+// spectrum (schema v2, config 1.3.0, D38): the minute's mean log-mel profile, 32 bands from
+// bass to treble, each quantised to one byte over [landscape.minDb, landscape.maxDb]
+// (-100..0 dB) and stored as base64 (44 characters; ~21 KB for an 8 h night). Optional:
+// minutes recorded before v2 have none and the landscape shows "loudness only".
 
 /** @typedef {{ id, sessionId, eventId, start, durationSec, bytes, format: "wav",
  *   backend: "opfs"|"idb", starred: boolean, expiresAt: number|null,
@@ -113,7 +118,10 @@ Several sessions can share a `nightOf` (a restart, a nap); reports group them (0
 ```js
 /** @type {{ version: number, up(db: IDBDatabase, tx: IDBTransaction): void,
  *            after?: (store: RecordStore) => Promise<void> }[]} */
-export const MIGRATIONS = [ /* v1: create all stores and indexes */ ];
+export const MIGRATIONS = [
+  /* v1: create all stores and indexes */,
+  /* v2 (D38): MinuteRecord.spectrum added, optional; no store changes, nothing rewritten */
+];
 ```
 
 - `up` runs inside `onupgradeneeded` (schema only: stores and indexes).

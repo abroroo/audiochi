@@ -17,6 +17,7 @@ import { createRecorder } from "./recorder.web";
 import { createWrappedMaker } from "./wrappedVideo.web";
 import { createClipAudio } from "./clipAudio.web";
 import { drawSlide } from "./slideDraw.web";
+import { drawHeatmap, heatmapCanvas } from "./heatmap.web";
 
 /** localStorage can throw on access (Safari private mode, blocked storage). */
 function safeLocalStorage(g) {
@@ -88,6 +89,10 @@ export function createWebPlatform({ config, clock, g = globalThis }) {
     clipAudio: createClipAudio({ g }),
     /** Draws a wrapped slide for the story player (the video uses the same function). */
     drawSlide,
+    /** Night landscape (D38): three.js loads only when this is called (report, wrapped). */
+    landscape: () => import("./landscape.web"),
+    drawHeatmap,
+    heatmapCanvas: (grid, size) => heatmapCanvas(grid, { ...size, g }),
     indexedDB: { factory: g.indexedDB, KeyRange: g.IDBKeyRange },
     /** Path of the page, to register the service worker only on /sleep routes. */
     path: () => g.location?.pathname || "",

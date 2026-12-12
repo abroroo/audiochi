@@ -193,12 +193,20 @@ Only one class can open at a time per window: the highest active score wins; tie
 Runs live during the night (cheap) and emits `minute/closed` each wall-clock minute:
 `floorDb, leqDb, l10Db, maxDb, coveredSec, windows, windowsClassified, windowsUnknown,
 windowsSkipped, secondsByClass {snore, cough, talk, breathing, alarm, other},
-eventsByClass, snoreBandSec {quiet, light, loud, veryLoud}`.
+eventsByClass, snoreBandSec {quiet, light, loud, veryLoud}, spectrum` (D38).
 Leq is the energy mean of block levels; L10 from a per-minute histogram. `coveredSec` counts
 blocks that arrived, so gap time is excluded by construction. `secondsByClass` and
 `snoreBandSec` add `detect.hopSec` per window whose hysteresis winner is that class (window
 level, not event extents), and `eventsByClass` counts event onsets. The aggregator is created
 by the session and injected into the pipeline.
+
+`spectrum` (config 1.3.0): every `landscape.everyBlocks` (10) blocks, i.e. once a second, the
+last `landscape.nFft` (512) samples of a block go through `detect/spectrum.js` (Hann, FFT, the
+model front end's Slaney mel filters with `landscape.bands` = 32 bands over 50–7600 Hz, dB).
+The minute keeps the mean dB per band, quantised to bytes (`analytics/spectrum.js`). It is
+computed on the main thread from capture blocks, not from the worker's log-mel, because the
+worker only sees windows above the SNR gate and quiet minutes need a spectrum too; cost is
+one 512-point FFT per second. `landscape.bands: 0` turns it off.
 
 ## Parameter table (defaults, all in `core/config/defaults.js`)
 

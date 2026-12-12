@@ -16,8 +16,8 @@ import {
 
 const IDLE = { state: "idle", progress: 0, result: null, note: null, withClips: true };
 
-/** @param {{ story: any, api: any }} o api = engine.wrapped */
-export default function useWrappedShare({ story, api }) {
+/** @param {{ story: any, api: any, art?: any }} o api = engine.wrapped, art = landscape frames */
+export default function useWrappedShare({ story, api, art = null }) {
   const [s, setS] = useState(IDLE);
   const canvasRef = useRef(null);
   const job = useRef(0);
@@ -40,6 +40,7 @@ export default function useWrappedShare({ story, api }) {
           timeline: wrappedTimeline(slides, { withClips }),
           share: story.share,
           fps: STORY.fps,
+          art,
           prep,
           canvas: () => canvasRef.current,
           onProgress: (p) => {
@@ -53,7 +54,7 @@ export default function useWrappedShare({ story, api }) {
         if (mine()) setS((x) => ({ ...x, state: "error", note: "Couldn't make the video." }));
       }
     },
-    [api, story],
+    [api, story, art],
   );
 
   /** The share button: ask first when a clip is not labelled Me (D33). */

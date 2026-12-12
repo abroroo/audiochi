@@ -6,6 +6,7 @@ import useNightReport from "../../hooks/sleep/useNightReport";
 import SleepShell from "./SleepShell";
 import ReportSummary from "./ReportSummary";
 import WhoSnored from "./WhoSnored";
+import NightLandscape from "./NightLandscape";
 import ReportCharts from "./ReportCharts";
 import QualityBox from "./QualityBox";
 import ClipList from "./ClipList";
@@ -44,6 +45,7 @@ function ReportBody({ r }) {
       )}
       <ReportSummary report={v.report} />
       {!v.report.short && <WhoSnored who={v.who} />}
+      {!v.report.short && <NightLandscape r={r} />}
       {!v.report.short && <ReportCharts views={v} />}
       <QualityBox quality={v.report.quality} />
       <ClipList r={r} />

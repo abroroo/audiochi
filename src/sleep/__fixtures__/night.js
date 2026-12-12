@@ -8,6 +8,13 @@ import { createRepos } from "../store/repos";
 import { createBus } from "../core/bus";
 import { createFakeClock } from "../core/clock";
 import { makeConfig } from "../core/config";
+import { encodeSpectrum } from "../analytics/spectrum";
+
+/** A plausible mel profile in dB (bass-heavy room noise; snoring lifts the low bands). */
+export function fixtureSpectrum(loud = 0) {
+  const db = Array.from({ length: 32 }, (_, b) => -70 - b * 0.8 + loud * Math.max(0, 1 - b / 12) * 30);
+  return encodeSpectrum(db, { minDb: -100, maxDb: 0 });
+}
 
 export const MIN = 60000;
 export const H = 60 * MIN;
@@ -15,9 +22,12 @@ export const T0 = Date.UTC(2026, 11, 10, 22, 0); // 23:00 Berlin
 export const SID = "ses_a";
 
 /** @param {{ hours?: number, gapAt?: number|null, snore?: boolean, id?: string,
- *   start?: number, events?: boolean }} [o] */
+ *   start?: number, events?: boolean, spectrum?: boolean }} [o] spectrum: false for a night
+ *   recorded before landscapes (D38) */
 export function nightRecords(o = {}) {
   const { hours = 8, gapAt = 3 * H, snore = true, id = SID, start = T0, events: ev = true } = o;
+  const withSpectrum = o.spectrum !== false;
+  const snoring = (t) => snore && ev && t >= start + 2 * H + 20 * MIN && t < start + 2 * H + 40 * MIN;
   const end = start + hours * H;
   const session = {
     id,
@@ -63,6 +73,7 @@ export function nightRecords(o = {}) {
       secondsByClass: {},
       eventsByClass: {},
       snoreBandSec: { quiet: 0, light: 0, loud: 0, veryLoud: 0 },
+      ...(withSpectrum ? { spectrum: fixtureSpectrum(snoring(t) ? 1 : 0) } : {}),
     });
   }
   const events = [];

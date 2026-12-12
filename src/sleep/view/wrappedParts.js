@@ -16,6 +16,7 @@ export const THEMES = Object.freeze([
   { bg: "#061a2c", accent: "#7dd3fc" },
   { bg: "#211a03", accent: "#fde047" },
   { bg: "#0b0b0d", accent: "#fb923c" },
+  { bg: "#0d1424", accent: "#a5b4fc" },
 ]);
 
 /** Player seconds per slide; clip slides last as long as their clip (capped). */
@@ -124,3 +125,15 @@ const daysBetween = (a, b) => Math.round((dayMs(b) - dayMs(a)) / 86400000);
 /** "02:00–03:00" */
 export const hourRange = (h) =>
   `${String(h).padStart(2, "0")}:00–${String((h + 1) % 24).padStart(2, "0")}:00`;
+
+/** The clip a slide plays, with what consent needs to know (D33). */
+export function clipRef(e) {
+  return {
+    clipId: e.clip.id,
+    eventId: e.id,
+    cls: e.cls,
+    verdict: e.label?.verdict ?? null,
+    relabel: e.label?.relabel ?? null,
+    durationSec: e.clip.durationSec || CLIP_MAX_SEC,
+  };
+}

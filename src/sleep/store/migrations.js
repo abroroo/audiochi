@@ -20,7 +20,12 @@ export function createStores(db, schema) {
 }
 
 /** @type {Migration[]} */
-export const MIGRATIONS = [{ version: 1, up: (db) => createStores(db, SCHEMA_V1) }];
+export const MIGRATIONS = [
+  { version: 1, up: (db) => createStores(db, SCHEMA_V1) },
+  // v2 (D38): MinuteRecord gains an optional `spectrum` (base64 mel levels). No store or
+  // index changes, and nothing to rewrite: minutes without it stay valid ("loudness only").
+  { version: 2, up: () => {} },
+];
 
 /** @returns {number} the schema version the migrations end at */
 export const latestVersion = (migrations = MIGRATIONS) =>

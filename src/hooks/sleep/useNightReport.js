@@ -109,6 +109,8 @@ export default function useNightReport(rawId) {
       router.push("/sleep");
     },
     share: engine?.share ?? null,
+    night,
+    platform: engine?.platform ?? null,
     openWrapped: () => {
       engine?.wrapped.unlock();
       router.push(`/sleep/wrapped?night=${id}`);

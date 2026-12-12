@@ -67,3 +67,15 @@ describe("sharing the story (D33)", () => {
     expect(shareableSlides(story([clip("me")]), false).every((s) => !s.clip)).toBe(true);
   });
 });
+
+describe("landscape slide (D38)", () => {
+  it("the terrain gets the middle of the card; words sit above and below it", () => {
+    const s = slide(1, { eyebrow: "Your night as a", big: "mountain range", lines: ["x"], landscape: true });
+    const L = slideLayout(s);
+    expect(L.art).toEqual({ x: 0, y: 320, w: 720, h: 742 });
+    for (const t of L.texts.filter((x) => x.id !== "tag")) {
+      expect(t.y < L.art.y || t.y > L.art.y + L.art.h).toBe(true);
+    }
+    expect(slideLayout(story([])[0]).art).toBeNull();
+  });
+});

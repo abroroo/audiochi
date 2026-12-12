@@ -8,9 +8,11 @@ import { BAND_LABELS } from "./classes";
 import { fmtClock, fmtDuration, fmtNight, fmtNum } from "./format";
 import { clockAmPm } from "./shareCard";
 import { persona } from "./persona";
+import { landscapeGrid } from "./landscape";
 import {
   busiestHour,
   CLIP_MAX_SEC,
+  clipRef,
   compareUsual,
   hourRange,
   HOLD_SEC,
@@ -21,18 +23,6 @@ import {
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-
-/** The clip a slide plays, with what consent needs to know (D33). */
-export function clipRef(e) {
-  return {
-    clipId: e.clip.id,
-    eventId: e.id,
-    cls: e.cls,
-    verdict: e.label?.verdict ?? null,
-    relabel: e.label?.relabel ?? null,
-    durationSec: e.clip.durationSec || CLIP_MAX_SEC,
-  };
-}
 
 /** The loudest-moment slide fields (shared with the week). */
 export function loudestFields(e, tz, eyebrow) {
@@ -83,6 +73,18 @@ export function nightWrapped({ night, history = [] }) {
       `${fmtClock(night.span.start, tz)} – ${fmtClock(night.span.end, tz)}`,
     ],
   });
+  const grid = !s.short && night.minutes?.length ? landscapeGrid(night) : null;
+  if (grid) {
+    const span = `${fmtClock(night.span.start, tz)} → ${fmtClock(night.span.end, tz)}`;
+    add({
+      id: "landscape",
+      eyebrow: "Your night as a",
+      big: "mountain range",
+      lines: [grid.note ? cap(grid.note) : `Bass to treble, ${span}`],
+      landscape: true,
+      holdSec: 7,
+    });
+  }
   const snoring = !s.short && s.snoreMinutesPerHour !== null;
   if (snoring) {
     const hist = history.map((h) => ({
@@ -133,6 +135,7 @@ export function nightWrapped({ night, history = [] }) {
     kind: "night",
     title: `${date}, wrapped`,
     slides,
+    grid,
     share: {
       title: "My night, wrapped",
       text: `My night, wrapped: ${date}${p ? `, ${p.name}` : ""}.`,

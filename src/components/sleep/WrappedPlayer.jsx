@@ -18,8 +18,8 @@ const spoken = (s) => [s.eyebrow, `${s.big} ${s.unit}`.trim(), ...s.lines].map(b
 /** @param {{ w: any }} props  w = useWrapped() (ready) */
 export default function WrappedPlayer({ w }) {
   const slides = w.story.slides;
-  const p = useStoryPlayer({ slides, layouts: w.layouts, api: w.api, draw: w.draw });
-  const x = useWrappedShare({ story: w.story, api: w.api });
+  const p = useStoryPlayer({ slides, layouts: w.layouts, api: w.api, draw: w.draw, art: w.art });
+  const x = useWrappedShare({ story: w.story, api: w.api, art: w.art });
   const press = useRef(null);
   const sharing = x.share.state !== "idle";
   const { pause, resume } = p;

@@ -87,7 +87,7 @@ describe("JSON export and import", () => {
       format: "audiochi-sleep",
       formatVersion: FORMAT_VERSION,
       exportedAt: 5,
-      schemaVersion: 1,
+      schemaVersion: 2,
       tags: [{ id: "t1" }],
       sessions: [],
     });

@@ -3,7 +3,7 @@
  * these; it reads the frozen config made by makeConfig. Changing a value means a version bump.
  */
 
-export const CONFIG_VERSION = "1.2.0";
+export const CONFIG_VERSION = "1.3.0"; // 1.3.0: per-minute spectrum (landscape, D38)
 
 const eventClass = (onP, offP, minSec, mergeGapSec) => ({ onP, offP, minSec, mergeGapSec });
 
@@ -113,6 +113,8 @@ export const DEFAULTS = {
     bootstrapIters: 2000,
   },
   platform: { silentAudioHack: false, videoKeepAwake: false },
+  // Night landscape (D38): a per-minute mean log-mel profile, one frame every `everyBlocks`
+  landscape: { bands: 32, nFft: 512, fMin: 50, fMax: 7600, everyBlocks: 10, minDb: -100, maxDb: 0 },
   ui: { levelHz: 4, shiftMin: 5, shiftPx: 6, stopHoldMs: 1500, slowArmMs: 3000 },
   log: { capacity: 2000 },
 };
