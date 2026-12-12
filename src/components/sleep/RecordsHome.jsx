@@ -6,8 +6,11 @@
 import Link from "next/link";
 import NightStrip from "./NightStrip";
 
-/** @param {{ records: { hero: any, strip: any }, nights: any[], score: any }} props */
-export default function RecordsHome({ records, nights, score }) {
+/**
+ * @param {{ records: { hero: any, strip: any, nightOf: string, week: string|null },
+ *   nights: any[], score: any, onWrapped: (kind: string, id: string) => void }} props
+ */
+export default function RecordsHome({ records, nights, score, onWrapped }) {
   const { hero, strip } = records;
   const earlier = nights.slice(1, 7);
   return (
@@ -38,6 +41,22 @@ export default function RecordsHome({ records, nights, score }) {
           )}
           <span className="mt-2 block text-xs text-[var(--accent)]">Open the report →</span>
         </Link>
+        <button
+          type="button"
+          className="btn btn--accent mt-2 w-full !min-h-[52px] text-base"
+          onClick={() => onWrapped("night", records.nightOf)}
+        >
+          Your night, wrapped ▶
+        </button>
+        {records.week && (
+          <button
+            type="button"
+            className="btn mt-2 w-full"
+            onClick={() => onWrapped("week", records.week)}
+          >
+            Your week, wrapped ▶
+          </button>
+        )}
       </section>
       <NightStrip strip={strip} />
       {score && (

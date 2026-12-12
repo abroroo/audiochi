@@ -17,3 +17,7 @@ export * from "./hold";
 export * from "./whoSnored";
 export * from "./shareCard";
 export * from "./records";
+export * from "./persona";
+export * from "./wrapped";
+export * from "./wrappedWeek";
+export * from "./wrappedLayout";

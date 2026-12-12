@@ -13,6 +13,10 @@ import { createSwUpdater } from "./serviceWorker.web";
 import { createInstallPrompt, createMicRequest, iosVersion, osFromUa } from "./install.web";
 import { createDeliver, createMarker, createObjectUrls, createShareFiles } from "./files.web";
 import { createCardMaker } from "./cardVideo.web";
+import { createRecorder } from "./recorder.web";
+import { createWrappedMaker } from "./wrappedVideo.web";
+import { createClipAudio } from "./clipAudio.web";
+import { drawSlide } from "./slideDraw.web";
 
 /** localStorage can throw on access (Safari private mode, blocked storage). */
 function safeLocalStorage(g) {
@@ -29,6 +33,7 @@ function safeLocalStorage(g) {
 export function createWebPlatform({ config, clock, g = globalThis }) {
   const nav = g.navigator;
   const capabilities = detectCapabilities(g);
+  const recorder = createRecorder({ g });
   const fileDeps = {
     nav,
     doc: g.document,
@@ -78,7 +83,11 @@ export function createWebPlatform({ config, clock, g = globalThis }) {
     objectUrl: createObjectUrls({ URLImpl: g.URL }),
     deliver: createDeliver(fileDeps),
     shareFiles: createShareFiles(fileDeps),
-    card: createCardMaker({ g }),
+    card: createCardMaker({ g, recorder }),
+    wrapped: createWrappedMaker({ g, recorder }),
+    clipAudio: createClipAudio({ g }),
+    /** Draws a wrapped slide for the story player (the video uses the same function). */
+    drawSlide,
     indexedDB: { factory: g.indexedDB, KeyRange: g.IDBKeyRange },
     /** Path of the page, to register the service worker only on /sleep routes. */
     path: () => g.location?.pathname || "",

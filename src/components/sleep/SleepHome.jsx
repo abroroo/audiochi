@@ -62,7 +62,14 @@ export default function SleepHome() {
             onDismiss={h.dismissOffer}
           />
         )}
-        {records && <RecordsHome records={h.records} nights={h.nights} score={h.score} />}
+        {records && (
+          <RecordsHome
+            records={h.records}
+            nights={h.nights}
+            score={h.score}
+            onWrapped={h.openWrapped}
+          />
+        )}
         {!records && vm.screen === "home" && <NightsList nights={h.nights} score={h.score} />}
         <Disclaimer compact />
       </div>

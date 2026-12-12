@@ -33,6 +33,15 @@ function ReportBody({ r }) {
   const v = r.views;
   return (
     <div className="flex flex-col gap-6" data-report-state={v.report.state}>
+      {!v.report.short && (
+        <button
+          type="button"
+          className="btn btn--accent !min-h-[52px] text-base"
+          onClick={r.openWrapped}
+        >
+          Your night, wrapped ▶
+        </button>
+      )}
       <ReportSummary report={v.report} />
       {!v.report.short && <WhoSnored who={v.who} />}
       {!v.report.short && <ReportCharts views={v} />}

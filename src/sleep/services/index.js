@@ -11,6 +11,7 @@ import { createNightEdits } from "./nightEdits";
 import { createDataActions } from "./dataActions";
 import { createScoreboard } from "./scoreboard";
 import { createShareClip } from "./shareClip";
+import { createWrapped } from "./wrapped";
 
 /**
  * @param {{ storage: any, config: any, clock: any, log?: any,
@@ -29,6 +30,14 @@ export function createServices({ storage, config, clock, log, platform, wav }) {
     }),
     night: createNightEdits({ repos, clock }),
     scoreboard: createScoreboard({ repos }),
+    wrapped: createWrapped({
+      clipStore: storage.clipStore,
+      maker: platform.wrapped,
+      clipAudio: platform.clipAudio,
+      shareFiles: platform.shareFiles,
+      log,
+      ...wav,
+    }),
     share: createShareClip({
       clipStore: storage.clipStore,
       maker: platform.card,

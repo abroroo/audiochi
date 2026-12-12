@@ -54,6 +54,7 @@ export function createReports({ repos, config, log }) {
         sessions,
         gaps,
         events: r.events,
+        episodes: r.episodes,
         clips: r.clips,
         labels: r.labels,
         summary,

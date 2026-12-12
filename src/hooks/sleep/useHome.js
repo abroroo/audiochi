@@ -12,6 +12,7 @@ import {
   nightCards,
   nightStrip,
   scoreboardView,
+  weekWrappedEnd,
   whoView,
 } from "../../sleep/view";
 import useSleepEngine from "./useSleepEngine";
@@ -42,7 +43,9 @@ export default function useHome() {
       async (r) => {
         const strip = nightStrip(r, { endNightOf: lastNight(), days: STRIP_NIGHTS });
         const night = r[0] ? await engine.reports.night(r[0].nightOf).catch(() => null) : null;
-        setRecords(r[0] ? { hero: heroView(r[0], night && whoView(night)), strip } : null);
+        const week = weekWrappedEnd(r, lastNight());
+        const hero = r[0] && heroView(r[0], night && whoView(night));
+        setRecords(r[0] ? { hero, strip, nightOf: r[0].nightOf, week } : null);
         setNights(nightCards(r));
       },
       () => setNights([]),
@@ -99,6 +102,11 @@ export default function useHome() {
       router.push(`/sleep/night?id=${vm.offer?.nightOf}`);
     },
     dismissOffer: () => setOfferDismissed(true),
+    /** Open a wrapped story; the tap also unlocks its sound (iOS). */
+    openWrapped: (kind, id) => {
+      engine?.wrapped.unlock();
+      router.push(`/sleep/wrapped?${kind}=${id}`);
+    },
     reload: () => window.location.reload(),
   };
 }

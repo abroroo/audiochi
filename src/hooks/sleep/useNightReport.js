@@ -109,6 +109,10 @@ export default function useNightReport(rawId) {
       router.push("/sleep");
     },
     share: engine?.share ?? null,
+    openWrapped: () => {
+      engine?.wrapped.unlock();
+      router.push(`/sleep/wrapped?night=${id}`);
+    },
     clipUrl: (clipId) => engine.clips.url(clipId),
     revokeUrl: (url) => engine.platform.objectUrl.revoke(url),
   };

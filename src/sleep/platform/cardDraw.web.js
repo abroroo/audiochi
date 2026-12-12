@@ -10,13 +10,13 @@ const easeOutBack = (x) => {
 };
 const clock = (s) => `0:${String(Math.max(0, Math.floor(s))).padStart(2, "0")}`;
 
-function drawText(ctx, item, scale = 1) {
+export function drawText(ctx, item, scale = 1) {
   ctx.save();
   ctx.translate(item.x, item.y);
   if (scale !== 1) ctx.scale(scale, scale);
   ctx.font = item.font;
   ctx.fillStyle = item.color;
-  ctx.textAlign = "center";
+  ctx.textAlign = item.align || "center";
   ctx.textBaseline = "middle";
   // pass maxWidth only when set: some canvases read an explicit undefined as NaN (no text)
   if (item.maxWidth) ctx.fillText(item.text, 0, 0, item.maxWidth);
@@ -24,7 +24,7 @@ function drawText(ctx, item, scale = 1) {
   ctx.restore();
 }
 
-function drawWave(ctx, L, peaks, p) {
+export function drawWave(ctx, L, peaks, p) {
   const { x, y, w, h } = L.wave;
   const n = peaks.length;
   const step = w / n;

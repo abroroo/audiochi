@@ -28,6 +28,7 @@ function renderHome(launch, state, extra = {}) {
     showOfferReport: jest.fn(),
     dismissOffer: jest.fn(),
     reload: jest.fn(),
+    openWrapped: jest.fn(),
     ...extra,
   };
   useHome.mockReturnValue(h);
@@ -157,6 +158,9 @@ describe("SleepHome", () => {
     window.scrollTo = jest.fn();
     fireEvent.click(screen.getByRole("button", { name: "Start tonight" }));
     expect(h.check).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Your night, wrapped ▶" }));
+    expect(h.openWrapped).toHaveBeenCalledWith("night", undefined);
+    expect(screen.queryByRole("button", { name: "Your week, wrapped ▶" })).toBeNull();
   });
 
   it("returning user starting: only checks that need attention, no sticky bar", () => {

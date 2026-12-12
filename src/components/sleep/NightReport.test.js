@@ -32,6 +32,7 @@ describe("NightReport", () => {
   it("ready: title, text, our metric tiles, charts, data quality with the gap", async () => {
     const { container } = await renderReport();
     expect(screen.getByRole("heading", { name: "Night of Thu 10 Dec" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Your night, wrapped ▶" })).toBeInTheDocument();
     expect(screen.getByText(/Snoring started around 01:20/)).toBeInTheDocument();
     const tiles = within(container.querySelector("dl"));
     expect(tiles.getByText("min/h")).toBeInTheDocument();

@@ -18,7 +18,7 @@ export const OUTPUT = join(root, "public/sleep-sw.js");
 /** Keep in step with core/config/defaults.js (model.*, capture.workletUrl, sw.scope). */
 export const SCOPE = "/sleep";
 /** Every page of the sleep app (src/app/sleep/(app)), so the app opens offline at night. */
-export const SHELL = ["/sleep", "/sleep/night", "/sleep/nights", "/sleep/settings", "/sleep/onboarding", "/sleep/debug"];
+export const SHELL = ["/sleep", "/sleep/night", "/sleep/nights", "/sleep/wrapped", "/sleep/settings", "/sleep/onboarding", "/sleep/debug"];
 export const BYPASS = ["/sleep/spike"];
 const MODEL_META = "/models/audiochi-esc50.json";
 const SPACE = "/models/audiochi-esc50.space.json";
