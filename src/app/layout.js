@@ -5,27 +5,34 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 const SITE_URL = "https://audiochi.vercel.app";
-const TITLE = "Audiochi: real-time audio analysis in the browser";
+const TITLE = "audiochi: see and hear your night";
 const DESCRIPTION =
-  "Live spectrogram, pitch tracking, 3D views and a sound classifier I trained myself, all running on-device in the browser.";
+  "Snoring, coughs and sleep talk, logged on your phone by an on-device sound model. " +
+  "See the whole night as a 3D landscape and play back short clips. Nothing leaves it.";
+const OG_IMAGE = {
+  url: "/images/og-audiochi.png",
+  width: 1200,
+  height: 630,
+  alt: "audiochi: a whole night of sound drawn as a 3D landscape",
+};
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: TITLE, template: "%s · Audiochi" },
+  title: { default: TITLE, template: "%s · audiochi" },
   description: DESCRIPTION,
   openGraph: {
     type: "website",
     url: SITE_URL,
-    siteName: "Audiochi",
+    siteName: "audiochi",
     title: TITLE,
     description: DESCRIPTION,
-    images: [{ url: "/images/og_image.jpg", width: 1200, height: 630, alt: "Audiochi live spectrogram" }],
+    images: [OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: TITLE,
     description: DESCRIPTION,
-    images: ["/images/og_image.jpg"],
+    images: [OG_IMAGE.url],
   },
 };
 

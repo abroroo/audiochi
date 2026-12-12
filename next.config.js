@@ -1,8 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // The 3D views moved onto the home page; keep old links working.
+  // The 3D views live in the sound lab (/lab); keep old links working.
   async redirects() {
-    return [{ source: "/viewIn3D", destination: "/", permanent: true }];
+    return [{ source: "/viewIn3D", destination: "/lab", permanent: true }];
   },
   // The sleep logger's service worker (scope /sleep only) must never be served from a cache,
   // or an update could not reach phones. Nothing else is affected.

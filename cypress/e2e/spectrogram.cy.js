@@ -3,7 +3,7 @@
 
 describe("Instrument", () => {
   beforeEach(() => {
-    cy.visit("/");
+    cy.visit("/lab");
   });
 
   it("shows one input, the view switcher and the classifier panel", () => {
@@ -42,6 +42,6 @@ describe("Instrument", () => {
 
   it("redirects the old 3D page to the instrument", () => {
     cy.visit("/viewIn3D");
-    cy.location("pathname").should("eq", "/");
+    cy.location("pathname").should("eq", "/lab");
   });
 });

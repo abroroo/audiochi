@@ -1,6 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import SiteNav from "./SiteNav";
 import useAudioSource from "../hooks/useAudioSource";
 import useMicAnalyser from "../hooks/useMicAnalyser";
 import useLiveClassifier from "../hooks/useLiveClassifier";
@@ -137,6 +137,13 @@ const Instrument = () => {
   const analyserState = useMicAnalyser(ANALYSER_OPTIONS);
   const classifier = useLiveClassifier();
   const { analyser } = analyserState;
+
+  // Deep link to a view (the landing's "how it works" opens /lab?view=bench). Read after mount,
+  // so the server render and hydration agree on the default view.
+  useEffect(() => {
+    const key = new URLSearchParams(window.location.search).get("view");
+    if (key && key in VIEWS) setViewKey(key);
+  }, []);
   const { source } = input;
   const live = !!source;
   const latestEventRef = useRef(null);
@@ -291,18 +298,12 @@ const Instrument = () => {
 
   return (
     <div className="flex min-h-dvh flex-col text-[#e9e6f0] lg:h-dvh">
-      <header className="flex items-center justify-between gap-4 border-b border-[var(--line)] px-4 py-2.5">
-        <div className="flex items-baseline gap-2">
-          <h1 className="text-sm font-semibold tracking-tight" data-test="spectrogram-title">audiochi</h1>
-          <span className="hidden font-mono text-[11px] text-white/40 sm:inline">real-time audio analysis · on-device</span>
-        </div>
-        <nav className="flex items-center gap-4 text-xs text-white/60">
-          <Link href="/explore" className="hover:text-white">Embedding map ↗</Link>
-          <a href="https://github.com/abroroo/audiochi" target="_blank" rel="noopener noreferrer" className="hover:text-white" data-test="author-tag">
-            Source ↗
-          </a>
-        </nav>
-      </header>
+      <SiteNav
+        heading
+        current="/lab"
+        tagline="real-time audio analysis · on-device"
+        extra={[{ href: "/explore", label: "Embedding map ↗", short: "Map ↗" }]}
+      />
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Visualization">
