@@ -1,5 +1,8 @@
 "use client";
-/** Export all nights as one JSON file; import one back (06 "Export and import"). */
+/**
+ * Export all nights as one JSON file, or a ZIP that also holds the audio clips still on the
+ * phone; import either back (06 "Export and import").
+ */
 import { useRef } from "react";
 import { Status } from "./SettingsClips";
 
@@ -12,20 +15,24 @@ export default function ExportImport({ s }) {
         Backup
       </h2>
       <p className="text-xs text-white/55">
-        The export has every night&apos;s numbers, labels and tags, not the audio clips.
+        JSON has every night&apos;s numbers, labels and tags. ZIP adds the audio clips, so it is
+        bigger; clips may hold voices, so share it with care.
       </p>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="btn" onClick={s.exportData}>
-          Export
+        <button type="button" className="btn" onClick={() => s.exportData("json")}>
+          Export JSON
         </button>
-        <button type="button" className="btn" onClick={() => file.current?.click()}>
-          Import…
+        <button type="button" className="btn" onClick={() => s.exportData("zip")}>
+          Export ZIP with clips
+        </button>
+        <button type="button" className="btn col-span-2" onClick={() => file.current?.click()}>
+          Import JSON or ZIP…
         </button>
       </div>
       <input
         ref={file}
         type="file"
-        accept="application/json,.json"
+        accept="application/json,.json,application/zip,.zip"
         className="hidden"
         aria-label="Import file"
         onChange={(e) => {

@@ -23,6 +23,9 @@ export function createLabelsRepo({ recordStore, log }) {
     },
     get: (eventId) => recordStore.get(L, eventId),
     remove: (eventId) => retryOnce(() => recordStore.delete(L, eventId)),
+    /** Every label of one class (the trends' who-snored share reads the snore labels). */
+    byClass: async (cls) =>
+      keepValid(L, await recordStore.query(L, { index: "byClass", range: { only: cls } }), log),
     /** Labels of these events (missing ones left out). */
     async forEvents(eventIds) {
       const rows = await Promise.all(eventIds.map((id) => recordStore.get(L, id)));

@@ -121,7 +121,9 @@ src/sleep/
     quota.js               estimate + thresholds
     retention.js           clip expiry and cleanup
     exportImport.js        JSON export/import
-    zip.js                 store-only zip writer (phase 4)
+    zip.js                 store-only zip writer and CRC-32 (M4)
+    unzip.js               reads our store-only zips (M4)
+    zipExport.js           ZIP export/import: export.json + clips/<id>.wav (M4)
     repos/
       index.js  sessions.js  gaps.js  batched.js (events, episodes, minutes)
       clips.js  settings.js  logs.js  retry.js   (labels.js, tags.js: M3)
@@ -183,6 +185,13 @@ hooks     ← components
   injects it. Folder rules in the test: core → core; platform, store → core; capture → core, ml,
   utility; worker → core, ml; detect → core, ml, capture; analytics → core, detect;
   session → core, capture, detect, analytics; clips → core, capture; sw → nothing.
+- As built (M4): trends live in `analytics/` (`trends.js`, `heatmap.js`, `bootstrap.js`,
+  `tagEffects.js`, `stats.js` quantiles + seeded RNG), `services/` (`nightIndex.js` shared night
+  summaries, `trends.js`, `tagActions.js`), `view/` (`trends.js`, `trendChart.js`,
+  `trendMetrics.js`, `heatmapView.js`, `effectsView.js`, `monthGrid.js`, `tagsManager.js`,
+  `tiles.js`), hooks `useTrends.js`, `useTagsManager.js`, `deviceDay.js`, and components
+  `TrendsScreen`, `TrendControls`, `TrendsEmpty`, `TrendChart`, `TrendSvg`, `TrendLegend`,
+  `Heatmap`, `TagEffects`, `MonthGrid`, `TagsManager`, `TagRow`.
 - As built (M2): the session never imports `clips/` or `store/`: the facade injects
   `makeClipRecorder`, the repos (`store`), `storage` (open + quota for the checks) and
   `afterStop` (retention). The store backends take the IndexedDB factory, `IDBKeyRange` and

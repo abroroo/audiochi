@@ -26,6 +26,14 @@ export function createSessionsRepo({ recordStore, log }) {
     },
     byNight: async (nightOf) =>
       valid(await recordStore.query(S, { index: "byNight", range: { only: nightOf } })),
+    /** Sessions whose nightOf lies in a range ("YYYY-MM-DD" strings sort as dates). */
+    inNights: async ({ from, to, toOpen = false }) =>
+      valid(
+        await recordStore.query(S, {
+          index: "byNight",
+          range: { lower: from ?? "", upper: to, upperOpen: toOpen },
+        }),
+      ),
     /** Newest first by default. */
     list: async ({ limit, reverse = true } = {}) =>
       valid(await recordStore.query(S, { index: "byStart", limit, reverse })),

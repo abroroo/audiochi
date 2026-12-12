@@ -18,6 +18,7 @@ export const ERROR_CODES = Object.freeze({
   NOT_FOUND: "notFound",
   IMPORT_INVALID: "importInvalid",
   IMPORT_TOO_NEW: "importTooNew",
+  TAG_INVALID: "tagInvalid",
   OTHER_INSTANCE: "otherInstance",
   INVALID_CONFIG: "invalidConfig",
   INVALID_MESSAGE: "invalidMessage",

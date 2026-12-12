@@ -2,8 +2,8 @@
  * JSON export and import of every record (06, "Export and import"). Export streams store by
  * store in key-ordered pages, so a year of nights never becomes one giant array in memory.
  * Import validates the format, refuses newer versions, skips existing ids and invalid records,
- * and reports counts. Clips are not in the JSON export (ZIP export, M4), so imported events
- * lose their clip links.
+ * and reports counts. Clips are not in the JSON export, so imported events lose their clip
+ * links, unless a ZIP import (zipExport.js) brought the clips along.
  */
 import { ERROR_CODES, SleepError } from "../core/errors";
 import { EXPORT_STORES, STORES } from "./schema";
@@ -21,15 +21,18 @@ const keyPaths = () =>
   Object.fromEntries(Object.entries(schemaFromMigrations()).map(([n, d]) => [n, d.keyPath]));
 
 /**
- * @param {{ recordStore: any, clock: any, config: any }} deps
+ * @param {{ recordStore: any, clock: any, config: any, stores?: string[] }} deps
+ *   stores: the ZIP export adds clip records
  * @returns {AsyncGenerator<string>} pieces of one JSON document
  */
-export async function* exportJsonChunks({ recordStore, clock, config }) {
+export async function* exportJsonChunks({ recordStore, clock, config, stores = EXPORT_STORES }) {
   const paths = keyPaths();
   const size = config.store.exportPageSize;
-  yield `{"format":"${FORMAT}","formatVersion":${FORMAT_VERSION},` +
-    `"exportedAt":${clock.now()},"schemaVersion":${latestVersion()}`;
-  for (const store of EXPORT_STORES) {
+  yield (
+    `{"format":"${FORMAT}","formatVersion":${FORMAT_VERSION},` +
+    `"exportedAt":${clock.now()},"schemaVersion":${latestVersion()}`
+  );
+  for (const store of stores) {
     yield `,"${store}":[`;
     let after;
     let first = true;
@@ -53,7 +56,7 @@ export async function exportJson(deps) {
   return parts.join("");
 }
 
-function parse(data) {
+export function parse(data) {
   let doc;
   try {
     doc = typeof data === "string" ? JSON.parse(data) : data;
@@ -73,12 +76,16 @@ function parse(data) {
 }
 
 /**
- * @param {{ recordStore: any, config: any, data: string|object }} input
+ * @param {{ recordStore: any, config: any, data: string|object, clipIds?: Set<string>,
+ *   parsed?: boolean }} input  clipIds: clips on this device after a ZIP import (events keep
+ *   links to those only); parsed: `data` already went through parse()
  * @returns {Promise<{ imported: Record<string, number>, skipped: Record<string, number>,
  *   invalid: Record<string, number> }>}
  */
-export async function importJson({ recordStore, config, data }) {
-  const doc = parse(data);
+export async function importJson(input) {
+  const { recordStore, config, data, clipIds = new Set(), parsed = false } = input;
+  const doc = parsed ? data : parse(data);
+  const link = (e) => ({ ...e, clipId: clipIds.has(e.clipId) ? e.clipId : null });
   const paths = keyPaths();
   const report = { imported: {}, skipped: {}, invalid: {} };
   for (const store of EXPORT_STORES) {
@@ -91,7 +98,7 @@ export async function importJson({ recordStore, config, data }) {
       if (key === undefined) invalid++;
       else if (!seen.has(keyString(key))) {
         seen.add(keyString(key));
-        fresh.push(store === STORES.EVENTS ? { ...row, clipId: null } : row);
+        fresh.push(store === STORES.EVENTS ? link(row) : row);
       }
     }
     for (let i = 0; i < fresh.length; i += config.store.exportPageSize) {

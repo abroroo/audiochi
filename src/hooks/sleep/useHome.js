@@ -18,11 +18,8 @@ import {
 import useSleepEngine from "./useSleepEngine";
 import useSessionState from "./useSessionState";
 import useBanners from "./useBanners";
+import { lastNight, zone } from "./deviceDay";
 
-const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-/** Last night's date on this device ("YYYY-MM-DD"): the strip ends there at the earliest. */
-const lastNight = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: zone() }).format(new Date(Date.now() - 864e5));
 const STRIP_NIGHTS = 7; // 7 bars keep every bar ≥ 44 px wide at 360 px (D35)
 
 export default function useHome() {

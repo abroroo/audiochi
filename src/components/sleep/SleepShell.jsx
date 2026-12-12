@@ -5,8 +5,12 @@ import BannerList from "./BannerList";
 
 const NAV = [
   { href: "/sleep", label: "Tonight" },
+  { href: "/sleep/trends", label: "Trends" },
   { href: "/sleep/settings", label: "Settings" },
 ];
+/** The small "sleep" mark: hidden under 400 px so three nav links fit next to the title. */
+const BRAND =
+  "hidden font-mono text-[11px] uppercase tracking-[0.12em] text-white/45 min-[400px]:inline";
 
 /**
  * @param {{ title: string, current?: string, banners?: any[], onBanner?: Function,
@@ -17,12 +21,10 @@ export default function SleepShell({ title, current, banners = [], onBanner, chi
     <div className="sleep text-[#e9e6f0]">
       <header className="sleep-header flex items-center justify-between gap-3 border-b px-4">
         <div className="flex min-w-0 items-baseline gap-2 py-2">
-          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-white/45">
-            sleep
-          </span>
+          <span className={BRAND}>sleep</span>
           <h1 className="truncate text-sm font-semibold tracking-tight">{title}</h1>
         </div>
-        <nav aria-label="Sleep" className="flex shrink-0 gap-1 text-xs">
+        <nav aria-label="Sleep" className="flex shrink-0 text-xs">
           {NAV.map((n) => (
             <Link
               key={n.href}

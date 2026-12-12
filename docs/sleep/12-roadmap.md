@@ -97,8 +97,19 @@ Testing Library, boundaries), checked in headless Chrome with a fake microphone 
 | 4.3 | `bootstrap.js`, `tagEffects.js` + TagEffects component with gating | 08 |
 | 4.4 | Trends page with all states (tooLittleData, tagGated, lowQuality) | 07 |
 | 4.5 | ZIP export (`zip.js`) with clips | 06 |
+| 4.6 | "usual" (7-night median) on the report tiles | 08 |
+| 4.7 | Tags manager in Settings: add, rename, archive, restore | 07 |
+| 4.8 | 45-night fixture with tags (`__fixtures__/nights.js`), every trends state reachable | 11 |
 
 Exit: 3 weeks of data show trends; tag effects gated correctly; numbers reproduce from export.
+
+Status (M4 code): tasks 4.1–4.8 built with tests (analytics, services, view models, ZIP
+round trip with clips, components, hooks). The trends numbers, tag effects and heatmap
+reproduce exactly from a JSON export imported into a clean profile (`services/trends.test.js`).
+Checked in headless Chrome at 390×844 and 360×740 with the 45-night fixture imported:
+tooLittleData, ready (7/30/90 days, month), lowQuality (toggle), tagGated, every metric,
+tags manager, report tiles with "usual", ZIP export and re-import. Not built: the 08 week
+view (median per weekday). Exit (3 weeks of real nights) is still to run on the phones.
 
 ## M5 · Personalization and polish
 

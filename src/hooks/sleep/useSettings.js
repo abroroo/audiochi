@@ -1,7 +1,8 @@
 "use client";
 /**
  * Settings (07 "Settings"): retention days, keep talk clips, storage usage and persistence,
- * export / import, delete all data. Each action reports its own status line.
+ * export (JSON, or ZIP with clips) / import, delete all data. Each action reports its own
+ * status line.
  */
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -61,9 +62,11 @@ export default function useSettings() {
       setPrefs(await engine.prefs.set("keepTalk", on));
       note("clips", on ? "Talk clips will be kept from the next night." : "Talk clips are off.");
     }),
-    exportData: guard("export", async () => {
-      const how = await engine.data.exportFile();
-      if (how !== "cancelled") note("export", how === "shared" ? "Shared." : "Downloaded.");
+    exportData: guard("export", async (kind = "json") => {
+      if (kind === "zip") note("export", "Packing the clips…");
+      const how = await engine.data.exportFile(kind);
+      if (how === "cancelled") setStatus((st) => ({ ...st, export: null }));
+      else note("export", how === "shared" ? "Shared." : "Downloaded.");
     }),
     importData: async (file) => {
       try {

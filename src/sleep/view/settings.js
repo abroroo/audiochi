@@ -33,9 +33,11 @@ export function storageRows(info) {
   ];
 }
 
-/** @param {{ imported: number, skipped: number, invalid: number, nights: number }} r */
+/** @param {{ imported: number, skipped: number, invalid: number, nights: number,
+ *   clips?: number }} r */
 export function importText(r) {
   const parts = [`Imported ${r.nights} night${r.nights === 1 ? "" : "s"} (${r.imported} records)`];
+  if (r.clips) parts.push(`${r.clips} clip${r.clips === 1 ? "" : "s"}`);
   if (r.skipped) parts.push(`${r.skipped} already here`);
   if (r.invalid) parts.push(`${r.invalid} unreadable`);
   return `${parts.join(", ")}.`;

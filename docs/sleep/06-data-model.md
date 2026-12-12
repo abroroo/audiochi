@@ -181,3 +181,8 @@ Records for a year fit easily in every platform's quota; clips need the cap.
   `clipId: null`. Duplicates inside one file are skipped like existing ids. A newer
   `formatVersion` is refused with code `importTooNew`.
 - A weekly reminder to export appears in the report footer if `storage.persisted` is false.
+- As built (M4): ZIP export (`store/zipExport.js`) writes `export.json` (the JSON export plus a
+  `clips` array of clip records) and `clips/<clipId>.wav` for each clip whose file exists.
+  Settings has Export JSON, Export ZIP with clips, and one Import that takes either (ZIP is
+  detected by its magic bytes). Clip files are written before records; events keep their clip
+  links only for clips now on the device; expired unstarred clips are skipped (D47).

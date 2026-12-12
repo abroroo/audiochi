@@ -12,7 +12,10 @@ import { encodeSpectrum } from "../analytics/spectrum";
 
 /** A plausible mel profile in dB (bass-heavy room noise; snoring lifts the low bands). */
 export function fixtureSpectrum(loud = 0) {
-  const db = Array.from({ length: 32 }, (_, b) => -70 - b * 0.8 + loud * Math.max(0, 1 - b / 12) * 30);
+  const db = Array.from(
+    { length: 32 },
+    (_, b) => -70 - b * 0.8 + loud * Math.max(0, 1 - b / 12) * 30,
+  );
   return encodeSpectrum(db, { minDb: -100, maxDb: 0 });
 }
 
@@ -22,12 +25,16 @@ export const T0 = Date.UTC(2026, 11, 10, 22, 0); // 23:00 Berlin
 export const SID = "ses_a";
 
 /** @param {{ hours?: number, gapAt?: number|null, snore?: boolean, id?: string,
- *   start?: number, events?: boolean, spectrum?: boolean }} [o] spectrum: false for a night
- *   recorded before landscapes (D38) */
+ *   start?: number, events?: boolean, spectrum?: boolean, nightOf?: string, gapMin?: number,
+ *   episodes?: { at: number, n: number }[], tags?: string[], configHash?: string }} [o]
+ *   spectrum: false for a night recorded before landscapes (D38); episodes: snore episodes
+ *   (offset from start, n one-minute snore events of 30 s each; default one of 20 at 01:20) */
 export function nightRecords(o = {}) {
   const { hours = 8, gapAt = 3 * H, snore = true, id = SID, start = T0, events: ev = true } = o;
+  const { gapMin = 3, episodes: plan = [{ at: 2 * H + 20 * MIN, n: 20 }] } = o;
   const withSpectrum = o.spectrum !== false;
-  const snoring = (t) => snore && ev && t >= start + 2 * H + 20 * MIN && t < start + 2 * H + 40 * MIN;
+  const snoring = (t) =>
+    snore && ev && plan.some((p) => t >= start + p.at && t < start + p.at + p.n * MIN);
   const end = start + hours * H;
   const session = {
     id,
@@ -35,12 +42,12 @@ export function nightRecords(o = {}) {
     start,
     end,
     tz: "Europe/Berlin",
-    nightOf: "2026-12-10",
+    nightOf: o.nightOf || "2026-12-10",
     endReason: "user",
     lastHeartbeatAt: end,
     configVersion: "1.2.0",
-    configHash: "abc",
-    tags: [],
+    configHash: o.configHash || "abc",
+    tags: o.tags || [],
     notes: "",
     summary: null,
     flags: {},
@@ -53,7 +60,7 @@ export function nightRecords(o = {}) {
             id: `gap_${id}`,
             sessionId: id,
             start: start + gapAt,
-            end: start + gapAt + 3 * MIN,
+            end: start + gapAt + gapMin * MIN,
             cause: "muted",
           },
         ];
@@ -93,28 +100,33 @@ export function nightRecords(o = {}) {
       ...extra,
     });
   if (ev && snore) {
-    const s0 = start + 2 * H + 20 * MIN; // 01:20
-    episodes.push({
-      id: `epi_${id}`,
-      sessionId: id,
-      start: s0,
-      end: s0 + 20 * MIN,
-      events: 20,
-      regular: true,
-    });
-    for (let i = 0; i < 20; i++) {
-      e(`s${i}`, "snore", s0 + i * MIN, 30, {
-        episodeId: `epi_${id}`,
-        band: i % 2 ? "loud" : "light",
+    plan.forEach((p, j) => {
+      const s0 = start + p.at; // 01:20 for the default episode
+      const epi = j ? `epi_${id}_${j}` : `epi_${id}`;
+      episodes.push({
+        id: epi,
+        sessionId: id,
+        start: s0,
+        end: s0 + p.n * MIN,
+        events: p.n,
+        regular: true,
       });
-    }
+      for (let i = 0; i < p.n; i++) {
+        if (inGap(s0 + i * MIN)) continue;
+        e(j ? `s${j}_${i}` : `s${i}`, "snore", s0 + i * MIN, 30, {
+          episodeId: epi,
+          band: i % 2 ? "loud" : "light",
+        });
+      }
+    });
     e("lone", "snore", start + 5 * H, 10); // outside an episode: not counted (D10)
   }
   if (ev) {
     e("c1", "cough", start + 4 * H, 1, { clipId: `clp_${id}_c1` });
     e("c2", "cough", start + 4 * H + 30000, 1);
     e("t1", "talk", start + 6 * H, 60, { clipId: `clp_${id}_t1` });
-    if (snore) events.find((x) => x.id === `evt_${id}_s0`).clipId = `clp_${id}_s0`;
+    const s0 = events.find((x) => x.id === `evt_${id}_s0`);
+    if (s0) s0.clipId = `clp_${id}_s0`;
   }
   const clips = events
     .filter((x) => x.clipId)
@@ -150,6 +162,7 @@ export async function seededRepos(nights = [nightRecords()]) {
     await recordStore.putMany("episodes", n.episodes);
     await recordStore.putMany("gaps", n.gaps);
     await recordStore.putMany("clips", n.clips);
+    if (n.labels) await recordStore.putMany("labels", n.labels);
   }
   return { recordStore, repos, config, clock };
 }

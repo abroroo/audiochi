@@ -4,6 +4,10 @@ import SleepSettings from "./SleepSettings";
 import { view } from "./__fixtures__/views";
 
 jest.mock("../../hooks/sleep/useSettings", () => ({ __esModule: true, default: jest.fn() }));
+jest.mock("../../hooks/sleep/useTagsManager", () => ({
+  __esModule: true,
+  default: () => ({ tags: { active: [], archived: [] }, status: null, max: 24 }),
+}));
 
 function renderSettings(extra = {}) {
   const s = {
@@ -52,8 +56,10 @@ describe("SleepSettings", () => {
     });
     expect(screen.getByText("12.3 MB of 2.0 GB")).toBeInTheDocument();
     expect(screen.getByText(/may clear it/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    expect(s.exportData).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Export JSON" }));
+    expect(s.exportData).toHaveBeenCalledWith("json");
+    fireEvent.click(screen.getByRole("button", { name: "Export ZIP with clips" }));
+    expect(s.exportData).toHaveBeenCalledWith("zip");
     const file = new File(["{}"], "a.json", { type: "application/json" });
     fireEvent.change(screen.getByLabelText("Import file"), { target: { files: [file] } });
     expect(s.importData).toHaveBeenCalledWith(file);

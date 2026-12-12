@@ -5,6 +5,9 @@
  */
 import { GAP_CAUSES } from "./copy";
 import { DASH, fmtClock, fmtDuration, fmtNight, fmtNum, fmtPct } from "./format";
+import { tiles } from "./tiles";
+
+export { tiles };
 
 const QUALITY = { good: "Good", fair: "Fair", poor: "Poor" };
 
@@ -18,23 +21,6 @@ export function reportFlags(night, config) {
   const multiSession = night.sessions.length > 1;
   const state = short ? "short" : empty ? "empty" : partial ? "partial" : "ready";
   return { state, empty, short, partial, multiSession };
-}
-
-/** Summary tiles: value plus unit; nulls show as a dash. */
-export function tiles(s) {
-  return [
-    { key: "snore", label: "Snoring", value: fmtNum(s.snoreMinutesPerHour, 1), unit: "min/h" },
-    { key: "loud", label: "Loud snoring", value: fmtPct(s.loudSnorePct), unit: "of snoring" },
-    { key: "episodes", label: "Snore episodes", value: String(s.snoreEpisodes), unit: "" },
-    { key: "coughs", label: "Coughs", value: String(s.coughCount), unit: "" },
-    { key: "talk", label: "Talking", value: fmtNum(s.talkMinutes, 1), unit: "min" },
-    {
-      key: "coverage",
-      label: "Listened",
-      value: fmtPct(s.coveragePct),
-      unit: fmtDuration(s.coveredMinutes * 60000),
-    },
-  ];
 }
 
 /** "Listened 5 h 10 m of 7 h 30 m" */
@@ -108,7 +94,8 @@ export function reportView(night, { config }) {
     emptyText: flags.empty && !flags.short ? "Quiet night: no sounds above the noise floor." : null,
     shortText: flags.short ? "Too short to summarise." : null,
     partialNote: flags.partial && !flags.short ? listened(s) : null,
-    tiles: tiles(s),
+    tiles: tiles(s, night.usual),
+    usualNote: night.usual ? `Usual = median of the ${night.usual.nights} nights before.` : null,
     quality: qualityBox(night),
   };
 }

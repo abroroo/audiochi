@@ -4,28 +4,41 @@
  * hour rows. Each session also keeps its own stored summary, written when it stops, for lists
  * and trends.
  */
-import { nightSpan, groupNights } from "../analytics/merge";
+import { nightSpan } from "../analytics/merge";
 import { sessionGaps } from "../analytics/covered";
-import { countedSnore, summarizeNight, ANALYTICS_VERSION } from "../analytics/nightSummary";
+import { countedSnore } from "../analytics/nightSummary";
 import { hourly } from "../analytics/hourly";
 import { summaryText } from "../analytics/text";
+import { leftOut } from "../analytics/trends";
+import { median } from "../analytics/stats";
+import { createNightIndex } from "./nightIndex";
+
+/** Tile metrics that get a "usual" value: the median of the 7 nights before (08). */
+export const USUAL_FIELDS = Object.freeze([
+  "snoreMinutesPerHour",
+  "loudSnorePct",
+  "snoreEpisodes",
+  "coughCount",
+  "talkMinutes",
+]);
+const USUAL_NIGHTS = 7;
+const USUAL_MIN = 3;
 
 /** @param {{ repos: any, config: any, log?: any }} deps */
 export function createReports({ repos, config, log }) {
-  async function records(sessions) {
-    const per = async (fn) => (await Promise.all(sessions.map((s) => fn(s.id)))).flat();
-    const [minutes, events, episodes, gaps, clips] = await Promise.all([
-      per(repos.minutes.bySession),
-      per(repos.events.bySession),
-      per(repos.episodes.bySession),
-      per(repos.gaps.bySession),
-      per(repos.clips.bySession),
-    ]);
-    const labels = await repos.labels.forEvents(events.map((e) => e.id));
-    return { minutes, events, episodes, gaps, clips, labels };
-  }
+  const index = createNightIndex({ repos, config });
+  const { records, summarize } = index;
 
-  const summarize = (sessions, r) => summarizeNight({ sessions, config, ...r });
+  /** Medians of up to 7 usable nights before `nightOf`, or null with fewer than 3. */
+  async function usual(nightOf) {
+    const before = await repos.sessions.inNights({ to: nightOf, toOpen: true });
+    const recent = before.sort((a, b) => b.start - a.start).slice(0, USUAL_NIGHTS * 3);
+    const nights = (await index.nights(recent)).filter((n) => !leftOut(n)).slice(0, USUAL_NIGHTS);
+    if (nights.length < USUAL_MIN) return null;
+    const out = { nights: nights.length };
+    for (const f of USUAL_FIELDS) out[f] = median(nights.map((n) => n.summary[f]));
+    return out;
+  }
 
   return {
     /**
@@ -48,6 +61,7 @@ export function createReports({ repos, config, log }) {
       const rows = hourly({ span, events: r.events, gaps, episodes: r.episodes, snore });
       const tags = [...new Set(sessions.flatMap((s) => s.tags || []))];
       const notes = sessions.map((s) => s.notes).find(Boolean) || "";
+      const typical = await usual(nightOf).catch(() => null);
       return {
         nightOf,
         span,
@@ -63,6 +77,7 @@ export function createReports({ repos, config, log }) {
         rows,
         tags,
         notes,
+        usual: typical,
       };
     },
 
@@ -82,22 +97,12 @@ export function createReports({ repos, config, log }) {
      *   sessionCount: number, summary: any }[]>}
      */
     async recent(limit = 7) {
-      const sessions = (await repos.sessions.list({ limit: limit * 3 })).filter(
-        (s) => s.status === "closed",
-      );
-      const nights = groupNights(sessions).slice(0, limit);
-      return Promise.all(
-        nights.map(async (n) => {
-          const stored = n.sessions[0].summary;
-          const fresh = n.sessions.length === 1 && stored?.analyticsVersion === ANALYTICS_VERSION;
-          const summary = fresh ? stored : summarize(n.sessions, await records(n.sessions));
-          const span = nightSpan(n.sessions);
-          return { ...span, sessionCount: n.sessions.length, summary };
-        }),
-      ).catch((err) => {
+      const sessions = await repos.sessions.list({ limit: limit * 3 });
+      const nights = await index.nights(sessions).catch((err) => {
         log?.error("reports", `recent: ${err?.message}`);
         throw err;
       });
+      return nights.slice(0, limit).map(({ sessions: _s, ...n }) => n);
     },
   };
 }

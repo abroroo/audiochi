@@ -32,10 +32,11 @@ export default function ReportSummary({ report: r }) {
       {!r.short && (
         <dl className="grid grid-cols-2 gap-2">
           {r.tiles.map((t) => (
-            <StatTile key={t.key} label={t.label} value={t.value} unit={t.unit} />
+            <StatTile key={t.key} label={t.label} value={t.value} unit={t.unit} usual={t.usual} />
           ))}
         </dl>
       )}
+      {!r.short && r.usualNote && <p className="-mt-1 text-[11px] text-white/45">{r.usualNote}</p>}
     </section>
   );
 }

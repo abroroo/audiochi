@@ -1,7 +1,7 @@
 /**
- * The engine's services for the screens (10, "Engine facade"): reports, clip actions, labels,
- * tags, notes, preferences, eviction notice and data actions. Wired once by src/sleep/index.js
- * over the storage half; everything is injected, nothing here reads browser globals.
+ * The engine's services for the screens (10, "Engine facade"): reports, trends, clip actions,
+ * labels, tags, notes, preferences, eviction notice and data actions. Wired once by
+ * src/sleep/index.js over the storage half; everything is injected, nothing reads globals.
  */
 import { createReports } from "./reports";
 import { createClipActions } from "./clips";
@@ -12,6 +12,8 @@ import { createDataActions } from "./dataActions";
 import { createScoreboard } from "./scoreboard";
 import { createShareClip } from "./shareClip";
 import { createWrapped } from "./wrapped";
+import { createTrends } from "./trends";
+import { createTagActions } from "./tagActions";
 
 /**
  * @param {{ storage: any, config: any, clock: any, log?: any,
@@ -23,6 +25,7 @@ export function createServices({ storage, config, clock, log, platform, wav }) {
   const eviction = createEvictionCheck({ repos, marker: platform.marker, clock });
   return {
     reports: createReports({ repos, config, log }),
+    trends: createTrends({ repos, config }),
     clips: createClipActions({
       repos,
       clipStore: storage.clipStore,
@@ -45,7 +48,7 @@ export function createServices({ storage, config, clock, log, platform, wav }) {
       log,
       ...wav,
     }),
-    tags: repos.tags,
+    tags: createTagActions({ repos, clock }),
     prefs: createPrefs({ repos, config }),
     eviction,
     data: createDataActions({ storage, clock, eviction, deliver: platform.deliver }),
