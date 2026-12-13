@@ -47,8 +47,8 @@ export default function useHome() {
       },
       () => setNights([]),
     );
-    engine?.scoreboard.snoreLabels(7).then(
-      (labels) => setScore(scoreboardView(labels)),
+    Promise.all([engine?.scoreboard.snoreLabels(7), engine?.people.list()]).then(
+      ([labels, people]) => setScore(labels ? scoreboardView(labels, people) : null),
       () => setScore(null),
     );
   }, [engine]);

@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CLIP_PAGE, nightViews, parseNightId } from "../../sleep/view";
+import { CLIP_PAGE, nightViews, parseNightId, personError } from "../../sleep/view";
 import useSleepEngine from "./useSleepEngine";
 import useSessionState from "./useSessionState";
 import useBanners from "./useBanners";
@@ -25,6 +25,7 @@ export default function useNightReport(rawId) {
     limit: CLIP_PAGE,
   });
   const [tags, setTags] = useState([]);
+  const [personErr, setPersonErr] = useState(null);
 
   const load = useCallback(async () => {
     if (!engine) return;
@@ -68,7 +69,24 @@ export default function useNightReport(rawId) {
     notes: night?.notes ?? "",
     retry: load,
     exportData: () => engine.data.exportFile(),
-    label: write((row, verdict, relabel) => engine.night.label(row.event, verdict, relabel)),
+    label: write((row, verdict, relabel, personId) =>
+      engine.night.label(row.event, verdict, relabel, personId),
+    ),
+    people: night?.people ?? [],
+    personError: personErr,
+    /** Add someone from a clip and label the clip with them (D51); true when it worked. */
+    async labelNewPerson(row, person) {
+      try {
+        const p = await engine.people.add(person);
+        await engine.night.label(row.event, "partner", null, p.id);
+        setPersonErr(null);
+        await load();
+        return true;
+      } catch (err) {
+        setPersonErr(personError(err));
+        return false;
+      }
+    },
     unlabel: write((row) => engine.night.unlabel(row.id)),
     star: write((row) => engine.clips.star(row.clipId, !row.starred)),
     removeClip: write((row) => engine.clips.remove(row.clipId)),

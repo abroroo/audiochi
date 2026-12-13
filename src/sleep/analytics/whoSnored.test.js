@@ -2,10 +2,10 @@
 import { snoreScore, whoSnored } from "./whoSnored";
 
 const ev = (id, cls, sec, extra = {}) => ({ id, cls, start: 0, end: sec * 1000, ...extra });
-const lab = (eventId, verdict, cls = "snore") => ({ eventId, verdict, cls });
+const lab = (eventId, verdict, cls = "snore", personId) => ({ eventId, verdict, cls, personId });
 
 describe("whoSnored", () => {
-  it("splits snores by label: me, partner, not sure yet, with minutes", () => {
+  it("splits snores by label: me, each person, not sure yet, with minutes", () => {
     const events = [
       ev("a", "snore", 30),
       ev("b", "snore", 90),
@@ -14,10 +14,17 @@ describe("whoSnored", () => {
       ev("e", "cough", 1),
       ev("f", "snore", 600, { suppressed: true }),
     ];
-    const labels = [lab("a", "me"), lab("b", "partner"), lab("c", "partner"), lab("e", "me")];
+    // "b" is an old label without a person: it belongs to Partner (D51)
+    const labels = [
+      lab("a", "me"),
+      lab("b", "partner"),
+      lab("c", "partner", "snore", "p_sam"),
+      lab("e", "me"),
+    ];
     expect(whoSnored({ events, labels })).toEqual({
       me: { count: 1, minutes: 0.5 },
-      partner: { count: 2, minutes: 2.5 },
+      people: { p_partner: { count: 1, minutes: 1.5 }, p_sam: { count: 1, minutes: 1 } },
+      others: { count: 2, minutes: 2.5 },
       unsure: { count: 1, minutes: 0.2 },
       notSnore: 0,
       total: 4,
@@ -37,15 +44,16 @@ describe("whoSnored", () => {
 });
 
 describe("snoreScore", () => {
-  it("counts snore labels only, Me and Partner only", () => {
+  it("counts snore labels only, Me and each person", () => {
     const labels = [
       lab("a", "me"),
       lab("b", "partner"),
-      lab("c", "partner"),
+      lab("c", "partner", "snore", "p_jo"),
+      lab("c2", "partner", "snore", "p_jo"),
       lab("d", "notThis"),
       lab("e", "me", "cough"),
     ];
-    expect(snoreScore(labels)).toEqual({ me: 1, partner: 2 });
-    expect(snoreScore([])).toEqual({ me: 0, partner: 0 });
+    expect(snoreScore(labels)).toEqual({ me: 1, people: { p_partner: 1, p_jo: 2 }, others: 3 });
+    expect(snoreScore([])).toEqual({ me: 0, people: {}, others: 0 });
   });
 });

@@ -26,8 +26,11 @@ export const USUAL_FIELDS = Object.freeze([
 const USUAL_NIGHTS = 7;
 const USUAL_MIN = 3;
 
-/** @param {{ repos: any, config: any, log?: any }} deps */
-export function createReports({ repos, config, log }) {
+/**
+ * @param {{ repos: any, config: any, log?: any, people?: { list(): Promise<any[]> } }} deps
+ *   people: names the people in a night's labels (D51)
+ */
+export function createReports({ repos, config, log, people }) {
   const index = createNightIndex({ repos, config });
   const { records, summarize } = index;
 
@@ -64,6 +67,7 @@ export function createReports({ repos, config, log }) {
       const tags = [...new Set(sessions.flatMap((s) => s.tags || []))];
       const notes = sessions.map((s) => s.notes).find(Boolean) || "";
       const typical = await usual(nightOf).catch(() => null);
+      const folks = (await people?.list().catch(() => [])) ?? [];
       return {
         nightOf,
         span,
@@ -75,6 +79,7 @@ export function createReports({ repos, config, log }) {
         minutes: r.minutes,
         clips: r.clips,
         labels: r.labels,
+        people: folks,
         summary,
         text: summaryText(summary, span.tz),
         rows,

@@ -8,6 +8,7 @@ import { BAND_LABELS } from "./classes";
 import { fmtClock, fmtDuration, fmtNight, fmtNum } from "./format";
 import { clockAmPm } from "./shareCard";
 import { persona } from "./persona";
+import { peopleCounts, whoFields } from "./whoSnored";
 import { landscapeGrid } from "./landscape";
 import {
   busiestHour,
@@ -36,21 +37,6 @@ export function loudestFields(e, tz, eyebrow) {
     clip,
     holdSec: clip ? Math.min(CLIP_MAX_SEC, clip.durationSec) + 1 : HOLD_SEC,
   };
-}
-
-/** Who-snored slide fields from Me / Partner counts. */
-export function whoFields(me, partner, eyebrow = "Who snored?") {
-  if (me + partner === 0) {
-    return {
-      id: "who",
-      eyebrow,
-      big: "Case open",
-      lines: ["Label a few clips Me or Partner", "and the verdict shows up here."],
-    };
-  }
-  const score = partner >= me ? `${partner}–${me}` : `${me}–${partner}`;
-  const big = partner > me ? "Partner wins" : me > partner ? "You win" : "It's a tie";
-  return { id: "who", eyebrow, big, unit: score, lines: ["From the clips you labelled"] };
 }
 
 /**
@@ -105,7 +91,8 @@ export function nightWrapped({ night, history = [] }) {
   const loud = loudestSnore(night);
   if (loud) add(loudestFields(loud, tz, "The loudest moment"));
   const who = whoSnored(night);
-  if (who.total) add(whoFields(who.me.count, who.partner.count));
+  const whoSlide = whoFields(who.me.count, peopleCounts(who.people), night.people);
+  if (who.total) add(whoSlide);
   const busy = busiestHour(night.rows || []);
   const quiet = quietStretch(night);
   const quietLine =
@@ -127,9 +114,7 @@ export function nightWrapped({ night, history = [] }) {
     eyebrow: date,
     big: snoring ? fmtNum(s.snoreMinutesPerHour, 1) : "—",
     unit: snoring ? "min/h snoring" : "a short night",
-    lines: [who.total ? whoFields(who.me.count, who.partner.count).big : null, p?.name].filter(
-      Boolean,
-    ),
+    lines: [who.total ? whoSlide.big : null, p?.name].filter(Boolean),
   });
   return {
     kind: "night",

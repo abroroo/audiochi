@@ -12,11 +12,12 @@ const fmt = (s) => `0:${String(Math.floor(s || 0)).padStart(2, "0")}`;
 /**
  * @param {{ row: any, player: any, onPlay: Function, onPause: Function, onSeek: Function,
  *   onStar: Function, onRemove: Function, onLabel: Function, onUnlabel: Function,
+ *   people?: any[], onAddPerson?: Function, personError?: string|null,
  *   sharing: any }} props  sharing = useShareClip()
  */
 export default function ClipRow(props) {
   const { row, player, onPlay, onPause, onSeek, onStar, onRemove, onLabel, onUnlabel } = props;
-  const { sharing } = props;
+  const { sharing, people, onAddPerson, personError } = props;
   const shareOpen = sharing.share.id === row.id && sharing.share.state !== "idle";
   const [confirm, setConfirm] = useState(false);
   const mine = player.id === row.clipId;
@@ -70,7 +71,14 @@ export default function ClipRow(props) {
           {fmt(player.duration)}
         </label>
       )}
-      <LabelButtons row={row} onLabel={onLabel} onUnlabel={onUnlabel} />
+      <LabelButtons
+        row={row}
+        people={people}
+        onLabel={onLabel}
+        onUnlabel={onUnlabel}
+        onAddPerson={onAddPerson}
+        error={personError}
+      />
       {row.clipState === "ready" && (
         <div className="flex justify-end gap-2">
           <button

@@ -12,6 +12,8 @@ export {
   PLATFORM_HELP,
   RETENTION_CHOICES,
   DELETE_WORD,
+  PERSON_INPUT_MAX,
+  RELATION_CHOICES,
   VERDICT_TEXT,
   confirmsDelete,
   featureName,

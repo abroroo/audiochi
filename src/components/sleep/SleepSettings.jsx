@@ -6,6 +6,7 @@ import SettingsClips, { Status } from "./SettingsClips";
 import SettingsStorage from "./SettingsStorage";
 import ExportImport from "./ExportImport";
 import TagsManager from "./TagsManager";
+import PeopleManager from "./PeopleManager";
 import DeleteData from "./DeleteData";
 import Disclaimer from "./Disclaimer";
 
@@ -25,6 +26,7 @@ export default function SleepSettings() {
         ) : (
           <div className="skeleton h-28" aria-label="Loading settings" />
         )}
+        <PeopleManager />
         <TagsManager />
         <SettingsStorage rows={s.storage} />
         <ExportImport s={s} />

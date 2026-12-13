@@ -1,6 +1,7 @@
 "use client";
-/** Partner consent (07 "consent"; 01 "Partners are asked"). */
+/** Someone else in the room (07 "consent"; 01 "Partners are asked"; D51 their name). */
 import OnboardingFrame from "./OnboardingFrame";
+import PersonForm from "./PersonForm";
 
 const ROW = "flex min-h-[44px] items-center justify-between gap-3 border border-[var(--line)] px-3";
 
@@ -31,10 +32,22 @@ export default function OnboardingConsent({ o }) {
         ))}
       </div>
       {o.partner === true && (
-        <p>
-          Ask them first. The app will hear them too, and their snoring may be logged; you can label
-          clips as Partner in the morning.
-        </p>
+        <>
+          <p>
+            Ask them first. The app will hear them too, and their snoring may be logged; in the
+            morning you can label clips with their name.
+          </p>
+          {o.roommate ? (
+            <p className="text-sm text-white/75">
+              Added {o.roommate.name}.{" "}
+              <button type="button" className="underline" onClick={() => o.setRoommate(null)}>
+                Change
+              </button>
+            </p>
+          ) : (
+            <PersonForm saveText="Add" placeholder="Their name (optional)" onSave={o.setRoommate} />
+          )}
+        </>
       )}
       <label className={ROW}>
         <span>

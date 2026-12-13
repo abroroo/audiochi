@@ -1,25 +1,33 @@
 "use client";
 /**
- * Who or what was it (12 M3 "Added after review"): Me / Partner / Not this / Something
- * else… with a name. Stored now; the app learns from them later (M5). Undo clears it.
+ * Who or what was it (12 M3 "Added after review", D51): Me, each person in the room by name,
+ * "+ Someone" to add a person right here, Not this, and Something else… with a name. Stored
+ * now; the app learns from them later (M5). Undo clears it.
  */
 import { useState } from "react";
+import PersonForm from "./PersonForm";
 
-const VERDICTS = [
-  { key: "me", text: "Me" },
-  { key: "partner", text: "Partner" },
-  { key: "notThis", text: "Not this" },
-];
+const BTN = "btn btn--small btn--primary px-1";
 
-/** @param {{ row: any, onLabel: Function, onUnlabel: Function }} props */
-export default function LabelButtons({ row, onLabel, onUnlabel }) {
-  const [naming, setNaming] = useState(false);
+/**
+ * @param {{ row: any, people: { id: string, name: string }[], onLabel: Function,
+ *   onUnlabel: Function, onAddPerson: Function, error?: string|null }} props
+ *   onLabel(row, verdict, relabel, personId); onAddPerson(row, { name, relation }) adds the
+ *   person and labels the clip with them, resolving true when it worked
+ */
+export default function LabelButtons(props) {
+  const { row, people = [], onLabel, onUnlabel, onAddPerson, error } = props;
+  const [open, setOpen] = useState(null); // null | "thing" | "person"
   const [name, setName] = useState(row.relabel || "");
-  const save = (e) => {
+  const toggle = (what) => setOpen((x) => (x === what ? null : what));
+  const saveThing = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onLabel(row, "other", name.trim());
-    setNaming(false);
+    onLabel(row, "other", name.trim(), null);
+    setOpen(null);
+  };
+  const addPerson = async (p) => {
+    if (await onAddPerson(row, p)) setOpen(null);
   };
   return (
     <div className="flex flex-col gap-2">
@@ -28,29 +36,59 @@ export default function LabelButtons({ row, onLabel, onUnlabel }) {
         aria-label={`Label the ${row.clsLabel.toLowerCase()} at ${row.time}`}
         className="grid grid-cols-2 gap-1 sm:grid-cols-4"
       >
-        {VERDICTS.map((v) => (
-          <button
-            key={v.key}
-            type="button"
-            className="btn btn--small btn--primary px-1"
-            aria-pressed={row.verdict === v.key}
-            onClick={() => onLabel(row, v.key, null)}
-          >
-            {v.text}
-          </button>
-        ))}
         <button
           type="button"
-          className="btn btn--small btn--primary px-1"
+          className={BTN}
+          aria-pressed={row.verdict === "me"}
+          onClick={() => onLabel(row, "me", null, null)}
+        >
+          Me
+        </button>
+        {people.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className={`${BTN} truncate`}
+            aria-pressed={row.verdict === "partner" && row.personId === p.id}
+            onClick={() => onLabel(row, "partner", null, p.id)}
+          >
+            {p.name}
+          </button>
+        ))}
+        {onAddPerson && (
+          <button
+            type="button"
+            className={BTN}
+            aria-expanded={open === "person"}
+            onClick={() => toggle("person")}
+          >
+            + Someone
+          </button>
+        )}
+        <button
+          type="button"
+          className={BTN}
+          aria-pressed={row.verdict === "notThis"}
+          onClick={() => onLabel(row, "notThis", null, null)}
+        >
+          Not this
+        </button>
+        <button
+          type="button"
+          className={BTN}
           aria-pressed={row.verdict === "other"}
-          aria-expanded={naming}
-          onClick={() => setNaming((x) => !x)}
+          aria-expanded={open === "thing"}
+          onClick={() => toggle("thing")}
         >
           {row.verdict === "other" && row.relabel ? row.relabel : "Something else…"}
         </button>
       </div>
-      {naming && (
-        <form onSubmit={save} className="flex gap-2">
+      {open === "person" && (
+        <PersonForm saveText="Add" onSave={addPerson} onCancel={() => setOpen(null)} />
+      )}
+      {open === "person" && error && <p className="text-xs text-amber-200/90">{error}</p>}
+      {open === "thing" && (
+        <form onSubmit={saveThing} className="flex gap-2">
           <label className="sr-only" htmlFor={`name-${row.id}`}>
             What was it?
           </label>

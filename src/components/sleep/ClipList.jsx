@@ -23,6 +23,9 @@ export default function ClipList({ r, p }) {
       onRemove={r.removeClip}
       onLabel={r.label}
       onUnlabel={r.unlabel}
+      people={r.people}
+      onAddPerson={r.labelNewPerson}
+      personError={r.personError}
       sharing={sharing}
     />
   );

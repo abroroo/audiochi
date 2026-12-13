@@ -1,7 +1,10 @@
 "use client";
-/** Who snored (07 "Who snored", D31): the night's snores split by the person's own labels. */
+/**
+ * Who snored (07 "Who snored", D31, D51): the night's snores split by the person's own
+ * labels: You, each person with a label, and not sure yet.
+ */
 
-const TONE = { me: "text-white", partner: "text-[var(--accent)]", unsure: "text-white/55" };
+const TONE = { me: "text-white", person: "text-[var(--accent)]", unsure: "text-white/55" };
 
 /** @param {{ who: any }} props  who = whoView(), null when the night has no snores */
 export default function WhoSnored({ who }) {
@@ -20,11 +23,11 @@ export default function WhoSnored({ who }) {
       ) : (
         <>
           <p className="sr-only">{who.line}</p>
-          <dl className="grid grid-cols-3 gap-2" aria-hidden="true">
+          <dl className="grid grid-cols-3 gap-x-2 gap-y-3" aria-hidden="true">
             {who.parts.map((p) => (
               <div key={p.key} className="min-w-0">
                 <dt className="truncate text-xs text-white/60">{p.label}</dt>
-                <dd className={`font-mono text-2xl tabular-nums ${TONE[p.key]}`}>{p.count}</dd>
+                <dd className={`font-mono text-2xl tabular-nums ${TONE[p.tone]}`}>{p.count}</dd>
                 {p.minutes && <dd className="font-mono text-[11px] text-white/45">{p.minutes}</dd>}
               </div>
             ))}

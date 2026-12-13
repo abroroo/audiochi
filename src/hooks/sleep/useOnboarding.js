@@ -1,7 +1,8 @@
 "use client";
 /**
  * First run (07 "Onboarding"): steps from the pure flow, the install prompt, the microphone
- * request after its explanation, and the partner answer (which sets talk clips).
+ * request after its explanation, and the someone-else answer (which sets talk clips), with
+ * their name when given (D51).
  */
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -15,6 +16,7 @@ export default function useOnboarding() {
   const [step, setStep] = useState(null);
   const [canInstall, setCanInstall] = useState(false);
   const [partner, setPartner] = useState(null);
+  const [roommate, setRoommate] = useState(null); // { name, relation } or null
   const [keepTalk, setKeepTalk] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -39,6 +41,8 @@ export default function useOnboarding() {
     missing: p?.capabilities.missing ?? [],
     canInstall,
     partner,
+    roommate,
+    setRoommate,
     keepTalk,
     busy,
     setPartner,
@@ -59,6 +63,8 @@ export default function useOnboarding() {
     },
     finish: async () => {
       await engine.prefs.set("partner", partner);
+      // a name is optional; a bad one is skipped here and can be added in Settings
+      if (partner && roommate?.name) await engine.people.add(roommate).catch(() => null);
       await engine.prefs.set("keepTalk", keepTalk);
       const prefs = await engine.prefs.set("onboarded", true);
       patchLaunch({ prefs: { ...getLaunch().prefs, ...prefs } });

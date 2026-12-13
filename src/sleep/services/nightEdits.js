@@ -13,16 +13,18 @@ export function createNightEdits({ repos, clock }) {
   return {
     /**
      * @param {{ id: string, sessionId: string, cls: string }} event
-     * @param {"me"|"partner"|"notThis"|"other"} verdict
+     * @param {"me"|"partner"|"notThis"|"other"} verdict "partner" = another person (D51)
      * @param {string|null} [relabel] the name for "something else"
+     * @param {string|null} [personId] which person, for "partner"
      */
-    label: (event, verdict, relabel = null) =>
+    label: (event, verdict, relabel = null, personId = null) =>
       repos.labels.set({
         eventId: event.id,
         sessionId: event.sessionId,
         cls: event.cls,
         verdict,
         relabel,
+        personId,
         at: clock.now(),
       }),
     unlabel: (eventId) => repos.labels.remove(eventId),

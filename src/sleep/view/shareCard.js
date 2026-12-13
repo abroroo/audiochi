@@ -56,12 +56,18 @@ export function fitSize(text, size, maxChars) {
 }
 
 /**
- * @param {{ verdict: string|null, relabel: string|null, clsLabel: string, band: string|null,
- *   start: number, tz: string }} row a clip row (view/clips.js)
+ * @param {{ verdict: string|null, relabel: string|null, personName?: string|null,
+ *   clsLabel: string, band: string|null, start: number, tz: string }} row a clip row
+ *   (view/clips.js); personName names the person for a "partner" label (D51)
  * @param {{ rand?: () => number }} [opts]
  */
 export function shareCardModel(row, { rand = Math.random } = {}) {
-  const who = row.verdict === "other" && row.relabel ? row.relabel : WHO[row.verdict];
+  const who =
+    row.verdict === "other" && row.relabel
+      ? row.relabel
+      : row.verdict === "partner" && row.personName
+        ? row.personName
+        : WHO[row.verdict];
   const time = clockAmPm(row.start, row.tz);
   const pick = CAPTIONS[Math.min(CAPTIONS.length - 1, Math.floor(rand() * CAPTIONS.length))];
   const caption = pick.replace("{time}", time);

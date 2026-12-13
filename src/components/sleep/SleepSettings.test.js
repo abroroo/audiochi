@@ -8,6 +8,10 @@ jest.mock("../../hooks/sleep/useTagsManager", () => ({
   __esModule: true,
   default: () => ({ tags: { active: [], archived: [] }, status: null, max: 24 }),
 }));
+jest.mock("../../hooks/sleep/usePeopleManager", () => ({
+  __esModule: true,
+  default: () => ({ people: [], status: null, removing: null }),
+}));
 
 function renderSettings(extra = {}) {
   const s = {

@@ -82,19 +82,34 @@ describe("NightReport", () => {
     expect(screen.getByText(/Listened 4 h 10 m of 8 h 00 m/)).toBeInTheDocument();
   });
 
-  it("every clip row has Me / Partner / Not this / Something else…, stored at once", async () => {
-    const { r } = await renderReport();
+  it("every clip row has Me, each person, + Someone, Not this, Something else…", async () => {
+    const people = [
+      { id: "p_sam", name: "Sam" },
+      { id: "p_jo", name: "Jo" },
+    ];
+    const labelNewPerson = jest.fn(async () => true);
+    const { r } = await renderReport(undefined, { people, labelNewPerson });
     const rows = screen.getAllByRole("group", { name: /^Label the/ });
     expect(rows).toHaveLength(3);
     const first = within(rows[0]);
-    for (const name of ["Me", "Partner", "Not this", "Something else…"]) {
+    for (const name of ["Me", "Sam", "Jo", "+ Someone", "Not this", "Something else…"]) {
       expect(first.getByRole("button", { name })).toBeInTheDocument();
     }
-    fireEvent.click(first.getByRole("button", { name: "Partner" }));
+    fireEvent.click(first.getByRole("button", { name: "Jo" }));
     expect(r.label).toHaveBeenCalledWith(
       expect.objectContaining({ id: "evt_ses_a_s0" }),
       "partner",
       null,
+      "p_jo",
+    );
+    // add someone new from the clip: name and an optional relation
+    fireEvent.click(first.getByRole("button", { name: "+ Someone" }));
+    fireEvent.change(screen.getByLabelText("Their name"), { target: { value: " Alex " } });
+    fireEvent.click(screen.getByRole("button", { name: "Sibling" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(labelNewPerson).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "evt_ses_a_s0" }),
+      { name: "Alex", relation: "sibling" },
     );
     fireEvent.click(first.getByRole("button", { name: "Something else…" }));
     fireEvent.change(screen.getByLabelText("What was it?"), { target: { value: "Fan" } });
@@ -103,7 +118,21 @@ describe("NightReport", () => {
       expect.objectContaining({ cls: "snore" }),
       "other",
       "Fan",
+      null,
     );
+  });
+
+  it("a row labelled with a person shows their name and presses their button", async () => {
+    const base = await reportHook();
+    const people = [{ id: "p_sam", name: "Sam" }];
+    const clips = base.views.clips.map((c, i) =>
+      i === 0 ? { ...c, verdict: "partner", personId: "p_sam", verdictText: "Sam" } : c,
+    );
+    useNightReport.mockReturnValue({ ...base, people, views: withClips(base.views, clips) });
+    render(<NightReport />);
+    const first = within(screen.getAllByRole("group", { name: /^Label the/ })[0]);
+    expect(first.getByRole("button", { name: "Sam" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Labelled: Sam")).toBeInTheDocument();
   });
 
   it("clip states: missing file, no recording kept, star, delete with confirm, undo a label", async () => {

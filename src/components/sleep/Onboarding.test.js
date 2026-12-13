@@ -16,6 +16,8 @@ function renderStep(step, extra = {}) {
     keepTalk: true,
     busy: false,
     setPartner: jest.fn(),
+    roommate: null,
+    setRoommate: jest.fn(),
     setKeepTalk: jest.fn(),
     next: jest.fn(),
     back: jest.fn(),
@@ -57,8 +59,14 @@ describe("Onboarding", () => {
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
     expect(o.setPartner).toHaveBeenCalledWith(true);
-    renderStep("consent", { partner: true });
+    const yes = renderStep("consent", { partner: true });
     expect(screen.getByText(/Ask them first/)).toBeInTheDocument();
+    // their name is optional (D51)
+    fireEvent.change(screen.getByLabelText("Their name"), { target: { value: "Sam" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(yes.setRoommate).toHaveBeenCalledWith({ name: "Sam", relation: null });
+    renderStep("consent", { partner: true, roommate: { name: "Sam", relation: null } });
+    expect(screen.getByText(/Added Sam/)).toBeInTheDocument();
     const box = screen.getAllByRole("checkbox", { name: /Keep sleep-talk clips/ })[0];
     expect(box).toBeChecked();
   });

@@ -6,7 +6,8 @@
 import { snoreScore } from "../analytics/whoSnored";
 import { fmtDuration, fmtNight, fmtNum } from "./format";
 import { persona } from "./persona";
-import { loudestFields, whoFields } from "./wrapped";
+import { loudestFields } from "./wrapped";
+import { whoFields } from "./whoSnored";
 import { loudestSnore, slide } from "./wrappedParts";
 import { shiftNight } from "./records";
 
@@ -106,7 +107,7 @@ export function weekWrapped({ nights }) {
     labels: all.flatMap((n) => n.labels),
   };
   const score = snoreScore(merged.labels);
-  const champ = whoFields(score.me, score.partner, "This week's champion");
+  const champ = whoFields(score.me, score.people, all.at(-1).people, "This week's champion");
   if (merged.events.some((e) => e.cls === "snore")) add(champ);
   const top = loudestSnore(merged);
   if (top?.clip) add({ ...loudestFields(top, tz, "Top clip of the week"), id: "top" });
@@ -117,7 +118,7 @@ export function weekWrapped({ nights }) {
     eyebrow: range,
     big: rated.length ? fmtNum(avg(rated.map(valueOf)), 1) : "—",
     unit: "min/h on average",
-    lines: [score.me + score.partner ? champ.big : null, p.name].filter(Boolean),
+    lines: [score.me + score.others ? champ.big : null, p.name].filter(Boolean),
   });
   return {
     kind: "week",

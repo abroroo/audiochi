@@ -3,12 +3,14 @@
  * filtered by class, unlabelled first in review mode. Events without a kept recording show
  * the "no recording" state when the list includes them.
  */
+import { personName, personOf } from "../analytics/people";
 import { BAND_LABELS, classMeta } from "./classes";
 import { fmtClock, fmtSpan } from "./format";
 
+/** "partner" is another person (D51); rows carry the person's own name in `personName`. */
 export const VERDICT_TEXT = Object.freeze({
   me: "Me",
-  partner: "Partner",
+  partner: "Someone else",
   notThis: "Not this",
   other: "Something else",
 });
@@ -27,7 +29,7 @@ const passes = (filter, cls) =>
   filter === "all" || (filter === "rest" ? !MAIN.includes(cls) : cls === filter);
 
 /**
- * @param {any} night engine.reports.night()
+ * @param {any} night engine.reports.night() (its `people` name the people, D51)
  * @param {{ filter?: string, review?: boolean, withoutClips?: boolean }} [opts]
  */
 export function clipRows(night, { filter = "all", review = false, withoutClips = false } = {}) {
@@ -42,6 +44,8 @@ export function clipRows(night, { filter = "all", review = false, withoutClips =
       const clip = e.clipId ? clips.get(e.clipId) : null;
       const label = labels.get(e.id) || null;
       const meta = classMeta(e.cls);
+      const pid = personOf(label);
+      const person = pid ? personName(night.people, pid) : null;
       return {
         id: e.id,
         event: { id: e.id, sessionId: e.sessionId, cls: e.cls },
@@ -59,10 +63,12 @@ export function clipRows(night, { filter = "all", review = false, withoutClips =
         starred: !!clip?.starred,
         verdict: label?.verdict ?? null,
         relabel: label?.relabel ?? null,
+        personId: pid,
+        personName: person,
         verdictText: label
           ? label.verdict === "other" && label.relabel
             ? label.relabel
-            : VERDICT_TEXT[label.verdict]
+            : person || VERDICT_TEXT[label.verdict]
           : null,
       };
     });

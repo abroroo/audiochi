@@ -1,6 +1,6 @@
 /**
  * The engine's services for the screens (10, "Engine facade"): reports, trends, clip actions,
- * labels, tags, notes, preferences, eviction notice and data actions. Wired once by
+ * labels, tags, people, notes, preferences, eviction notice and data actions. Wired once by
  * src/sleep/index.js over the storage half; everything is injected, nothing reads globals.
  */
 import { createReports } from "./reports";
@@ -14,6 +14,7 @@ import { createShareClip } from "./shareClip";
 import { createWrapped } from "./wrapped";
 import { createTrends } from "./trends";
 import { createTagActions } from "./tagActions";
+import { createPeople } from "./people";
 
 /**
  * @param {{ storage: any, config: any, clock: any, log?: any,
@@ -23,8 +24,9 @@ import { createTagActions } from "./tagActions";
 export function createServices({ storage, config, clock, log, platform, wav }) {
   const { repos } = storage;
   const eviction = createEvictionCheck({ repos, marker: platform.marker, clock });
+  const people = createPeople({ repos, clock });
   return {
-    reports: createReports({ repos, config, log }),
+    reports: createReports({ repos, config, log, people }),
     trends: createTrends({ repos, config }),
     clips: createClipActions({
       repos,
@@ -49,6 +51,7 @@ export function createServices({ storage, config, clock, log, platform, wav }) {
       ...wav,
     }),
     tags: createTagActions({ repos, clock }),
+    people,
     prefs: createPrefs({ repos, config }),
     eviction,
     data: createDataActions({ storage, clock, eviction, deliver: platform.deliver }),

@@ -45,10 +45,10 @@ const FEATURES = [
     film: "caught",
     title: "Who snored? Caught you.",
     text:
-      "Tap Me or Partner on a few clips and it keeps score. Turn one snore into a short " +
-      "video card with its real waveform. Speech is never shareable, and a clip not labelled " +
-      "Me needs an OK first.",
-    label: "A snore clip labelled Partner, then shared as a Caught you card",
+      "Partner, roommate or sibling: tap Me or their name on a few clips and it keeps score. " +
+      "Turn one snore into a short video card with its real waveform. Speech is never " +
+      "shareable, and a clip not labelled Me needs an OK first.",
+    label: "A snore clip labelled with a name, then shared as a Caught you card",
   },
   {
     film: "trends",
