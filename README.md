@@ -2,7 +2,7 @@
 
 **A real-time audio analysis instrument that runs entirely in the browser: spectrogram, pitch, 3D views and a sound classifier I trained myself.**
 
-[Live demo →](https://audiochi.vercel.app) · [Embedding map →](https://audiochi.vercel.app/explore)
+[Live demo →](https://audiochi.abroro.com) · [Embedding map →](https://audiochi.abroro.com/explore)
 
 ![Audiochi live spectrogram](public/images/og_image.jpg)
 

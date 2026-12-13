@@ -4,7 +4,7 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
-const SITE_URL = "https://audiochi.vercel.app";
+const SITE_URL = "https://audiochi.abroro.com";
 const TITLE = "audiochi: see and hear your night";
 const DESCRIPTION =
   "Snoring, coughs and sleep talk, logged on your phone by an on-device sound model. " +

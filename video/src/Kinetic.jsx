@@ -67,7 +67,7 @@ export function Wordmark({ size, dur, align = "center" }) {
           color: C.dim, marginTop: size * 0.18, opacity: sub, transform: `translateY(${(1 - sub) * 10}px)`,
         }}
       >
-        see and hear your night · audiochi.vercel.app
+        see and hear your night · audiochi.abroro.com
       </div>
     </div>
   );
