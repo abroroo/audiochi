@@ -1,22 +1,66 @@
 /**
- * The landing page at "/": what audiochi is (a sleep sound logger), a live demo of the Night
- * landscape, the features as they really look (frames drawn by the app's own renderers from a
- * demo night), how it works, privacy, install help and the wellness note. Server-rendered; the
- * only client islands are the 3D demo and the Who-snored block.
+ * The landing page at "/": what audiochi is (a sleep sound logger), a product film and four
+ * feature films cut from the real app (rendered with Remotion, see video/README.md), a live
+ * demo of the Night landscape, how it works, privacy, install help and the wellness note.
+ * Server-rendered; the client islands are the films, the scroll reveals and the 3D demo.
  */
 import Link from "next/link";
 import SiteNav from "../SiteNav";
-import WhoSnored from "../sleep/WhoSnored";
-import { PLATFORM_HELP, whoView } from "../../sleep/view";
+import { PLATFORM_HELP } from "../../sleep/view";
 import DemoLandscape from "./DemoLandscape";
-import { demoNight } from "./demoNight";
-import { Feature, Phone, Section } from "./parts";
+import LoopVideo from "./LoopVideo";
+import Reveal from "./Reveal";
+import { Feature, Section } from "./parts";
 
 // .btn is unlayered CSS, so its colours need ! to give way to the accent fill
 const CTA =
-  "btn !min-h-[48px] !px-5 !text-sm !font-semibold !border-[var(--accent)] !bg-[var(--accent)] " +
+  "btn !min-h-[48px] !rounded-full !px-6 !text-sm !font-semibold !border-[var(--accent)] !bg-[var(--accent)] " +
   "!text-[#140a02] hover:!bg-[#fdba74]";
-const CTA2 = "btn !min-h-[48px] !px-5 !text-sm";
+const CTA2 = "btn !min-h-[48px] !rounded-full !px-6 !text-sm";
+
+const V = "/landing/video";
+/** Portrait cut below Tailwind's sm breakpoint: the same rule picks the source and the box. */
+const PORTRAIT = "(max-width: 639px)";
+
+const FEATURES = [
+  {
+    film: "landscape",
+    title: "Your night as a mountain range",
+    text:
+      "Every minute of the night becomes a ridge, bass on the left and treble on the right. " +
+      "Turn it with a finger, slide to any moment and play what it heard.",
+    label: "The Night landscape being turned and scrubbed to a very loud snore",
+  },
+  {
+    film: "wrapped",
+    title: "Your night, wrapped",
+    text:
+      "A short story of the night: how long you snored, the loudest moment, who snored and " +
+      "a sleep persona. Save it as a video.",
+    label: "The night's wrapped story, tapped through slide by slide",
+    href: "/sleep/wrapped",
+    cta: "See a wrapped",
+  },
+  {
+    film: "caught",
+    title: "Who snored? Caught you.",
+    text:
+      "Tap Me or Partner on a few clips and it keeps score. Turn one snore into a short " +
+      "video card with its real waveform. Speech is never shareable, and a clip not labelled " +
+      "Me needs an OK first.",
+    label: "A snore clip labelled Partner, then shared as a Caught you card",
+  },
+  {
+    film: "trends",
+    title: "Trends that stay honest",
+    text:
+      "Night by night against your usual, the hour of the night it happens, and which tags " +
+      "go with more snoring, with ranges, not hype.",
+    label: "Trends: 30 and 90 days, the hour heatmap and tag effects",
+    href: "/sleep/trends",
+    cta: "Open trends",
+  },
+];
 
 const STEPS = [
   ["Phone by the bed", "On the nightstand, plugged in, about a metre from your pillow."],
@@ -49,24 +93,29 @@ const ANDROID_STEPS = [
 ];
 
 export default function Landing() {
-  const who = whoView(demoNight());
   return (
-    <div className="min-h-dvh text-[#e9e6f0]">
+    <div className="min-h-dvh overflow-x-clip text-[#e9e6f0]">
       <SiteNav current="/" />
-      <main className="mx-auto flex w-full max-w-5xl flex-col gap-16 px-4 pb-16 pt-8 sm:gap-24 sm:pt-14">
-        <section
-          aria-labelledby="hero-h"
-          className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-12"
-        >
-          <div className="flex flex-col gap-5">
-            <p className="panel-label">Sleep sound logger · on-device</p>
-            <h1 id="hero-h" className="text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-24 px-4 pb-16 pt-10 sm:gap-36 sm:px-6 sm:pt-20">
+        <section aria-labelledby="hero-h" className="relative flex flex-col items-center gap-10 sm:gap-14">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-[520px] w-[900px] max-w-[160vw] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,rgba(251,146,60,0.16),rgba(251,146,60,0)_65%)]"
+          />
+          <div className="flex max-w-3xl flex-col items-center gap-5 text-center sm:gap-6">
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[var(--accent)]">
+              Sleep sound logger · on-device
+            </p>
+            <h1
+              id="hero-h"
+              className="text-[2.75rem] font-bold leading-[1.02] tracking-[-0.035em] sm:text-7xl"
+            >
               See and hear your night.
             </h1>
-            <p className="max-w-md text-lg leading-snug text-white/75">
+            <p className="max-w-xl text-lg leading-snug text-white/70 sm:text-xl">
               Snoring, coughs and sleep talk, logged on your phone. Nothing leaves it.
             </p>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap justify-center gap-3 pt-1">
               <Link href="/sleep" className={CTA}>
                 Start tonight
               </Link>
@@ -78,64 +127,66 @@ export default function Landing() {
               No account · no app store · runs in your phone&apos;s browser
             </p>
           </div>
-          <DemoLandscape />
+          <LoopVideo
+            eager
+            label="audiochi in use: last night's record, the report, who snored, the night landscape, the wrapped story and trends"
+            sources={[
+              { src: `${V}/hero-vertical.mp4`, type: "video/mp4", media: PORTRAIT },
+              { src: `${V}/hero.webm`, type: "video/webm" },
+              { src: `${V}/hero.mp4`, type: "video/mp4" },
+            ]}
+            poster={{
+              src: `${V}/hero.jpg`,
+              width: 1600,
+              height: 900,
+              portrait: { src: `${V}/hero-vertical.jpg`, media: PORTRAIT, width: 720, height: 1280 },
+            }}
+            className="aspect-[9/16] w-full max-w-[460px] rounded-[28px] border border-white/10 shadow-[0_40px_120px_-40px_rgba(251,146,60,0.4)] sm:aspect-video sm:max-w-none sm:rounded-[32px]"
+          />
         </section>
 
-        <Section id="features" label="In the morning" title="What a night looks like">
-          <div className="grid gap-4 md:grid-cols-2">
-            <Feature
-              title="Your night, wrapped"
-              text="A short story of the night: the landscape, the loudest moment, who snored and a sleep persona. Save it as a video."
-              href="/sleep/wrapped"
-            >
-              <div className="flex justify-center gap-3">
-                <Phone src="/landing/wrapped-landscape.jpg" alt="Wrapped slide: your night as a mountain range" />
-                <Phone src="/landing/wrapped-persona.jpg" alt="Wrapped slide: your sleep persona, The Freestyler" />
-              </div>
-            </Feature>
-            <Feature
-              title="Who snored?"
-              text="Tap Me or Partner on a few clips and it keeps score. Friendly counts from your own labels; nothing is guessed."
-            >
-              <div className="flex flex-col items-center gap-4">
-                <div className="w-full">
-                  <WhoSnored who={who} />
-                </div>
-                <Phone src="/landing/wrapped-who.jpg" alt="Wrapped slide: who snored, you win 27 to 18" />
-              </div>
-            </Feature>
-            <Feature
-              title="Caught you"
-              text="Turn one snore into a short video card with its real waveform. Speech is never shareable, and a clip not labelled Me needs an OK first."
-            >
-              <div className="flex justify-center">
-                <Phone src="/landing/caught-you.jpg" alt="Caught you card: Partner, 2:41 am, snore, very loud" />
-              </div>
-            </Feature>
-            <Feature
-              title="Trends"
-              text="Week by week: how much snoring per hour, and which nights stood out."
-              href="/sleep/trends"
-              cta="Open trends"
-            >
-              <TrendsTeaser />
-            </Feature>
+        <Section
+          id="features"
+          label="In the morning"
+          title="What a night looks like"
+          intro="Every clip below is the real app on a phone, running on a sample month of nights."
+        >
+          <div className="flex flex-col gap-20 sm:gap-28">
+            {FEATURES.map((f, i) => (
+              <Feature key={f.film} n={i + 1} flip={i % 2 === 1} {...f} />
+            ))}
           </div>
+        </Section>
+
+        <Section
+          id="try"
+          label="Try it"
+          title="Turn the demo night"
+          intro="The report's own landscape renderer, live in your browser, on a bundled demo night."
+        >
+          <Reveal className="mx-auto w-full max-w-3xl">
+            <DemoLandscape />
+          </Reveal>
         </Section>
 
         <Section id="how" label="How it works" title="Sound in, a night out">
           <ol className="grid gap-4 sm:grid-cols-3">
             {STEPS.map(([t, d], i) => (
-              <li key={t} className="flex flex-col gap-1.5 border border-[var(--line)] bg-[var(--panel)] p-4">
-                <span className="font-mono text-xs text-[var(--accent)]">0{i + 1}</span>
-                <h3 className="text-sm font-semibold">{t}</h3>
-                <p className="text-sm leading-relaxed text-white/65">{d}</p>
+              <li key={t}>
+                <Reveal
+                  delay={i * 90}
+                  className="flex h-full flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5"
+                >
+                  <span className="font-mono text-xs text-[var(--accent)]">0{i + 1}</span>
+                  <h3 className="text-base font-semibold">{t}</h3>
+                  <p className="text-sm leading-relaxed text-white/65">{d}</p>
+                </Reveal>
               </li>
             ))}
           </ol>
           <Link
             href="/lab?view=bench"
-            className="group flex items-center justify-between gap-3 border border-[var(--line)] p-4 hover:border-white/30"
+            className="group flex items-center justify-between gap-3 rounded-2xl border border-[var(--line)] p-5 hover:border-white/30"
           >
             <span className="flex flex-col gap-0.5">
               <span className="text-sm font-semibold">See the pipeline as a machine</span>
@@ -143,15 +194,17 @@ export default function Landing() {
                 The sound lab&apos;s Spectrograph: mic → mel bands → spectrogram → model, live.
               </span>
             </span>
-            <span aria-hidden="true" className="text-[var(--accent)] group-hover:translate-x-0.5">→</span>
+            <span aria-hidden="true" className="text-[var(--accent)] transition-transform group-hover:translate-x-0.5">
+              →
+            </span>
           </Link>
         </Section>
 
         <Section id="privacy" label="Privacy" title="Your nights stay yours">
-          <ul className="grid gap-4 sm:grid-cols-3">
+          <ul className="grid gap-8 sm:grid-cols-3">
             {PRIVACY.map(([t, d]) => (
-              <li key={t} className="flex flex-col gap-1.5 border-l-2 border-[var(--accent)] pl-3">
-                <h3 className="text-sm font-semibold">{t}</h3>
+              <li key={t} className="flex flex-col gap-2 border-l-2 border-[var(--accent)] pl-4">
+                <h3 className="text-base font-semibold">{t}</h3>
                 <p className="text-sm leading-relaxed text-white/65">{d}</p>
               </li>
             ))}
@@ -159,7 +212,7 @@ export default function Landing() {
         </Section>
 
         <Section id="install" label="Install" title="Put it on your home screen">
-          <p className="text-sm text-white/65">
+          <p className="-mt-4 text-sm text-white/65 sm:-mt-6">
             Open <Link href="/sleep" className="text-white underline underline-offset-2">audiochi sleep</Link>{" "}
             on your phone, then:
           </p>
@@ -167,19 +220,38 @@ export default function Landing() {
             <InstallSteps title="iPhone · Safari" steps={PLATFORM_HELP.ios.install} />
             <InstallSteps title="Android · Chrome" steps={ANDROID_STEPS} />
           </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/sleep" className={CTA}>
+              Start tonight
+            </Link>
+          </div>
         </Section>
 
-        <footer className="flex flex-col gap-4 border-t border-[var(--line)] pt-6">
+        <footer className="flex flex-col gap-5 border-t border-[var(--line)] pt-8">
+          <p className="text-sm font-semibold tracking-tight">
+            audiochi<span className="text-[var(--accent)]">.</span>{" "}
+            <span className="font-normal text-white/50">See and hear your night.</span>
+          </p>
           <p className="max-w-2xl text-xs leading-relaxed text-white/45" data-test="wellness-note">
             audiochi is for personal insight only. It is not a medical device and does not tell
             you anything about your health. Loudness is an estimate. If you snore loudly with
             gasping or choking, or you are very sleepy during the day, talk to a doctor.
           </p>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-white/55">
-            <Link href="/sleep" className="hover:text-white">Sleep</Link>
-            <Link href="/lab" className="hover:text-white">Sound lab</Link>
-            <Link href="/explore" className="hover:text-white">Embedding map</Link>
-            <a href="https://github.com/abroroo/audiochi" target="_blank" rel="noopener noreferrer" className="hover:text-white">
+          <p className="text-xs text-white/45">
+            Private by design: sound is analysed on your phone and never uploaded. Sound model
+            trained on ESC-50 (Piczak, CC BY-NC).
+          </p>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-white/55">
+            <Link href="/sleep" className="inline-flex min-h-[44px] items-center hover:text-white">Sleep</Link>
+            <Link href="/sleep/trends" className="inline-flex min-h-[44px] items-center hover:text-white">Trends</Link>
+            <Link href="/lab" className="inline-flex min-h-[44px] items-center hover:text-white">Sound lab</Link>
+            <Link href="/explore" className="inline-flex min-h-[44px] items-center hover:text-white">Embedding map</Link>
+            <a
+              href="https://github.com/abroroo/audiochi"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center hover:text-white"
+            >
               Source ↗
             </a>
           </nav>
@@ -191,40 +263,13 @@ export default function Landing() {
 
 function InstallSteps({ title, steps }) {
   return (
-    <div className="border border-[var(--line)] bg-[var(--panel)] p-4">
-      <h3 className="panel-label mb-2">{title}</h3>
-      <ol className="list-decimal space-y-1 pl-5 text-sm text-white/75">
+    <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
+      <h3 className="panel-label mb-3">{title}</h3>
+      <ol className="list-decimal space-y-1.5 pl-5 text-sm text-white/75">
         {steps.map((s) => (
           <li key={s}>{s}</li>
         ))}
       </ol>
-    </div>
-  );
-}
-
-/** Illustrative bars (labelled as such): the trends page draws the real ones from your nights. */
-function TrendsTeaser() {
-  const bars = [6.1, 4.8, 7.4, 3.2, 2.9, 5.5, 2.4, 3.1, 2.2, 1.9, 2.6, 1.7, 2.0, 1.4];
-  const top = Math.max(...bars);
-  return (
-    <div className="flex flex-col gap-2 border border-[var(--line)] bg-[#07060c] p-3">
-      <div className="flex items-baseline justify-between">
-        <span className="panel-label">Snoring, min per hour</span>
-        <span className="font-mono text-[10px] text-white/40">example</span>
-      </div>
-      <div className="flex h-28 items-end gap-1" aria-hidden="true">
-        {bars.map((v, i) => (
-          <span
-            key={i}
-            className={i < 7 ? "flex-1 bg-white/25" : "flex-1 bg-[var(--accent)]"}
-            style={{ height: `${(v / top) * 100}%` }}
-          />
-        ))}
-      </div>
-      <div className="flex justify-between font-mono text-[10px] text-white/45">
-        <span>last week</span>
-        <span>this week</span>
-      </div>
     </div>
   );
 }

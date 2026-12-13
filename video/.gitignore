@@ -1,0 +1,7 @@
+node_modules/
+out/
+# captured footage and its intermediates: re-shoot with capture/ (see README.md)
+public/footage/
+capture/frames/
+capture/seq/
+capture/fixture*.json

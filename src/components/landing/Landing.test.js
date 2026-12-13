@@ -30,7 +30,7 @@ describe("Landing", () => {
     await renderLanding();
     expect(screen.getByRole("heading", { level: 1, name: "See and hear your night." })).toBeInTheDocument();
     expect(screen.getByText(/Snoring, coughs and sleep talk, logged on your phone/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start tonight" })).toHaveAttribute("href", "/sleep");
+    for (const l of screen.getAllByRole("link", { name: "Start tonight" })) expect(l).toHaveAttribute("href", "/sleep");
     expect(screen.getByRole("link", { name: "Open the sound lab" })).toHaveAttribute("href", "/lab");
     const nav = screen.getByRole("navigation", { name: "Site" });
     expect(within(nav).getByRole("link", { name: "Sleep" })).toHaveAttribute("href", "/sleep");
@@ -50,17 +50,65 @@ describe("Landing", () => {
     expect(screen.getByText("11:12 pm · quiet")).toBeInTheDocument();
   });
 
-  it("shows the real features, how it works, privacy, install help and the wellness note", async () => {
+  it("shows the hero film: portrait cut on narrow screens, webm then mp4, poster first", async () => {
     await renderLanding();
-    for (const name of ["Your night, wrapped", "Who snored?", "Caught you", "Trends"]) {
-      expect(screen.getByRole("heading", { level: 3, name })).toBeInTheDocument();
+    const film = screen.getByLabelText(/^audiochi in use:/);
+    expect(film.tagName).toBe("VIDEO");
+    expect(film).toHaveAttribute("preload", "metadata");
+    expect(film.muted).toBe(true);
+    expect(film).toHaveAttribute("loop");
+    expect(film).toHaveAttribute("playsinline");
+    expect(film).not.toHaveAttribute("autoplay"); // started from JS, never under reduced motion
+    const srcs = [...film.querySelectorAll("source")].map((s) => [s.getAttribute("src"), s.getAttribute("media")]);
+    expect(srcs).toEqual([
+      ["/landing/video/hero-vertical.mp4", "(max-width: 639px)"],
+      ["/landing/video/hero.webm", null],
+      ["/landing/video/hero.mp4", null],
+    ]);
+    const box = film.parentElement;
+    expect(box.className).toMatch(/aspect-\[9\/16\]/);
+    expect(box.className).toMatch(/sm:aspect-video/);
+    expect(box.querySelector("picture source")).toHaveAttribute("media", "(max-width: 639px)");
+    expect(within(box).getByRole("button", { name: /^Play: audiochi in use/ })).toBeInTheDocument();
+  });
+
+  it("shows four feature films that load nothing until near the screen", async () => {
+    await renderLanding();
+    const names = ["Your night as a mountain range", "Your night, wrapped", "Who snored? Caught you.", "Trends that stay honest"];
+    for (const name of names) expect(screen.getByRole("heading", { level: 3, name })).toBeInTheDocument();
+    const loops = [...document.querySelectorAll("video")].filter((v) => v.getAttribute("preload") === "none");
+    expect(loops.map((v) => v.querySelector("source").getAttribute("src"))).toEqual(
+      ["landscape", "wrapped", "caught", "trends"].map((n) => `/landing/video/loop-${n}.mp4`),
+    );
+    for (const v of loops) {
+      expect(v.parentElement.className).toMatch(/aspect-\[4\/5\]/);
+      expect(v).toHaveAccessibleName();
     }
-    expect(screen.getByRole("heading", { name: /^Who snored Mostly you/ })).toBeInTheDocument(); // the report block
     expect(screen.getByRole("link", { name: /Open trends/ })).toHaveAttribute("href", "/sleep/trends");
-    for (const img of screen.getAllByRole("img").filter((i) => i.tagName === "IMG")) {
+    for (const img of document.querySelectorAll("img")) {
       expect(img).toHaveAttribute("width");
       expect(img).toHaveAttribute("height");
     }
+  });
+
+  it("toggles a film with its own button", async () => {
+    await renderLanding();
+    const film = screen.getByLabelText(/^Your night as a mountain range|^The Night landscape being turned/);
+    const play = jest.spyOn(film, "play").mockImplementation(function () {
+      fireEvent.playing(this);
+      return Promise.resolve();
+    });
+    jest.spyOn(film, "pause").mockImplementation(function () {
+      fireEvent.pause(this);
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Play: The Night landscape/ }));
+    expect(play).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /^Pause: The Night landscape/ })).toBeInTheDocument();
+  });
+
+  it("keeps how it works, privacy, install help, the wellness note and the credits", async () => {
+    await renderLanding();
+    expect(screen.getByRole("heading", { level: 2, name: "Turn the demo night" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /See the pipeline as a machine/ })).toHaveAttribute(
       "href",
       "/lab?view=bench",
@@ -69,6 +117,9 @@ describe("Landing", () => {
     expect(screen.getByText("Choose Add to Home Screen.")).toBeInTheDocument();
     expect(screen.getByText("Choose Install app or Add to Home screen.")).toBeInTheDocument();
     expect(screen.getByText(/not a medical device/)).toBeInTheDocument();
+    expect(screen.getByText(/ESC-50 \(Piczak, CC BY-NC\)/)).toBeInTheDocument();
+    const footer = screen.getByRole("navigation", { name: "Footer" });
+    expect(within(footer).getByRole("link", { name: /Source/ })).toHaveAttribute("href", "https://github.com/abroroo/audiochi");
     expect(document.body.textContent).not.toMatch(/apnea|diagnos/i);
   });
 });

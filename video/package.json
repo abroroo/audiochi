@@ -1,0 +1,16 @@
+{
+  "name": "audiochi-video",
+  "private": true,
+  "description": "Product videos for the audiochi landing page, made with Remotion.",
+  "scripts": {
+    "studio": "remotion studio src/index.js",
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.546",
+    "@remotion/google-fonts": "4.0.546",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.546"
+  }
+}
