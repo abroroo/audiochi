@@ -16,9 +16,14 @@ describe("night summary", () => {
     expect(s.gapMinutes).toBe(3);
     expect(s.coveredMinutes).toBe(477);
     expect(s.coveragePct).toBeCloseTo(99.4, 1);
-    // 20 episode members × 30 s = 10 min over 7.95 covered hours; the lone snore is not counted
-    expect(s.snoreMinutes).toBe(10);
-    expect(s.snoreMinutesPerHour).toBeCloseTo(10 / (477 / 60), 2);
+    // one 20-minute stretch (D50): 20 episode members × 30 s = 10 min of sound inside it, over
+    // 7.95 covered hours; the lone snore outside an episode is not counted
+    expect(s.snoreMinutes).toBe(20);
+    expect(s.snoreSoundMinutes).toBe(10);
+    expect(s.snoreStretches).toBe(1);
+    expect(s.longestStretchMin).toBe(20);
+    expect(s.longestStretchAt).toBe(Date.UTC(2026, 11, 11, 0, 20));
+    expect(s.snoreMinutesPerHour).toBeCloseTo(20 / (477 / 60), 2);
     expect(s.loudSnorePct).toBe(50);
     expect(s.snoreEpisodes).toBe(1);
     expect(s.longestEpisodeMin).toBe(20);
@@ -44,7 +49,9 @@ describe("night summary", () => {
     expect(summarize(n, labels).confirmedPct).toBe(50);
     const loose = makeConfig({ metrics: { snoreRequiresEpisode: false } });
     const s = summarizeNight({ ...n, sessions: [n.session], config: loose });
-    expect(s.snoreMinutes).toBeCloseTo(10 + 10 / 60, 2);
+    // the lone 10 s snore becomes a stretch of its own
+    expect(s.snoreMinutes).toBeCloseTo(20 + 10 / 60, 2);
+    expect(s.snoreStretches).toBe(2);
   });
 
   it("is honest about short, empty and partial nights", () => {

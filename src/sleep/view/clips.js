@@ -4,7 +4,7 @@
  * the "no recording" state when the list includes them.
  */
 import { BAND_LABELS, classMeta } from "./classes";
-import { fmtClock } from "./format";
+import { fmtClock, fmtSpan } from "./format";
 
 export const VERDICT_TEXT = Object.freeze({
   me: "Me",
@@ -82,4 +82,35 @@ export function pageRows(rows, limit = CLIP_PAGE) {
 export function reviewProgress(rows) {
   const done = rows.filter((r) => r.verdict).length;
   return `${done} of ${rows.length} labelled`;
+}
+
+/**
+ * Clip rows under their snoring stretch (D50), so ten minutes of snoring reads as one stretch
+ * with a few sample clips, not as unrelated 8-second snores. Rows outside every stretch keep
+ * their own place in time order, in groups without a title.
+ * @param {any[]} rows clipRows() in time order
+ * @param {{ start: number, end: number, ms: number, events: any[] }[]} stretches
+ * @param {string} tz
+ * @returns {{ key: string, title: string|null, detail: string|null, rows: any[] }[]}
+ */
+export function clipGroups(rows, stretches, tz) {
+  const stretchOf = new Map();
+  for (const s of stretches) for (const e of s.events) stretchOf.set(e.id, s);
+  const groups = [];
+  for (const row of rows) {
+    const s = stretchOf.get(row.id) || null;
+    const last = groups[groups.length - 1];
+    if (last && last.stretch === s) {
+      last.rows.push(row);
+      continue;
+    }
+    groups.push({
+      key: s ? `s${s.start}` : `r${row.id}`,
+      stretch: s,
+      title: s ? `Snoring ${fmtClock(s.start, tz)}–${fmtClock(s.end, tz)}` : null,
+      detail: s ? fmtSpan(s.ms) : null,
+      rows: [row],
+    });
+  }
+  return groups.map(({ stretch: _s, ...g }) => g);
 }

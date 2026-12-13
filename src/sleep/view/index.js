@@ -29,3 +29,5 @@ export * from "./heatmapView";
 export * from "./effectsView";
 export * from "./monthGrid";
 export * from "./tagsManager";
+export * from "./morning";
+export * from "./nightViews";

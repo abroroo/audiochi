@@ -90,7 +90,7 @@ describe("SleepHome", () => {
         start: 0,
         end: 8 * 3600000,
         summary: {
-          snoreMinutesPerHour: 2.14,
+          snoreMinutes: 17.25,
           coveragePct: 97,
           snoreEpisodes: 3,
           coughCount: 1,
@@ -107,7 +107,7 @@ describe("SleepHome", () => {
       "href",
       "/sleep/night?id=2026-12-10",
     );
-    expect(screen.getByText("2.1 min/h snoring")).toBeInTheDocument();
+    expect(screen.getByText("17 m 15 s snoring")).toBeInTheDocument();
     expect(screen.queryByText(/This week/)).toBeNull(); // no labels, no scoreboard
   });
 
@@ -130,7 +130,7 @@ describe("SleepHome", () => {
       nightOf,
       start: 0,
       end: 8 * 3600000,
-      summary: { snoreMinutesPerHour: 6 - i * 4, snoreEpisodes: 3, coughCount: 1, coveragePct: 97 },
+      summary: { snoreMinutes: 48 - i * 32, snoreStretches: 3, coughCount: 1, coveragePct: 97 },
     }));
     const nights = view.nightCards(recent);
     const records = {
@@ -140,11 +140,11 @@ describe("SleepHome", () => {
     const score = { text: "This week: You 1 · Partner 2", quip: "Partner leads" };
     const h = renderHome(done, st("idle"), { nights, records, score });
     expect(screen.queryByRole("button", { name: "Start night" })).toBeNull();
-    expect(screen.getByRole("link", { name: /Thu 10 Dec.*6.0.*You 1 · Partner 2/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Thu 10 Dec.*48 m.*You 1 · Partner 2/ })).toHaveAttribute(
       "href",
       "/sleep/night?id=2026-12-10",
     );
-    expect(screen.getByRole("link", { name: "Tue 8 Dec: 2.0 min/h" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Tue 8 Dec: 16 m snoring" })).toHaveAttribute(
       "href",
       "/sleep/night?id=2026-12-08",
     );

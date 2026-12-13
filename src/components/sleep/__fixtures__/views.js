@@ -20,24 +20,12 @@ export async function reportHook(
 ) {
   const { repos, config } = await seededRepos(nights || [nightRecords()]);
   const night = await createReports({ repos, config }).night("2026-12-10");
-  const clips = view.clipRows(night, list);
   return {
     banners: [],
     onAction: jest.fn(),
     status: "ready",
     error: null,
-    views: {
-      report: view.reportView(night, { config }),
-      timeline: view.timelineRows(night),
-      bars: view.hourBars(night),
-      table: view.hourTable(night),
-      summary: view.chartSummary(night),
-      legend: view.legend(night),
-      clips,
-      moreClips: 0,
-      progress: view.reviewProgress(clips),
-      who: view.whoView(night),
-    },
+    views: view.nightViews(night, { list, config }),
     list,
     setList: jest.fn(),
     tags: [{ id: "tag_alcohol", name: "Alcohol" }],
@@ -57,3 +45,11 @@ export async function reportHook(
     revokeUrl: jest.fn(),
   };
 }
+
+/** Report views with these clip rows, in one flat group (tests that edit rows by hand). */
+export const withClips = (views, clips, patch = {}) => ({
+  ...views,
+  clips,
+  clipGroups: [{ key: "all", title: null, detail: null, rows: clips }],
+  ...patch,
+});

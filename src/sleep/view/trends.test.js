@@ -74,7 +74,7 @@ describe("trends view", () => {
     expect(v.state).toBe("ready");
     expect(v.lowQuality).toBe(true);
     expect(v.poorText).toMatch(/^2 nights listened under 80 %: drawn hollow and left out/);
-    expect(v.summary).toMatch(/^Snoring: usual [\d.]+ min\/h over 18 nights \(middle half/);
+    expect(v.summary).toMatch(/^Snoring rate: usual [\d.]+ min\/h over 18 nights \(middle half/);
     expect(v.tagGated).toBe(true);
     expect(v.effects.rows.map((r) => [r.name, r.gated])).toEqual([
       ["Alcohol", false],
@@ -83,7 +83,7 @@ describe("trends view", () => {
     expect(v.table.find((r) => r.note === "low coverage")).toBeTruthy();
     expect(trendsView({ ...input, includePoor: true }).poorText).toMatch(/counted, as you asked/);
     expect(trendsView({ ...input, metric: "coverage" }).lowQuality).toBe(false);
-    expect(trendsView({ ...input, metric: "nope" }).metric).toBe("snore");
+    expect(trendsView({ ...input, metric: "nope" }).metric).toBe("time");
   });
 
   it("draws one slot per day with gaps, hollow dots and broken rolling lines", () => {
@@ -164,7 +164,7 @@ describe("trends view", () => {
     ];
     const v = effectsView(fx, { metric: "snore", minPerArm: 5 });
     expect(v.rows[0]).toMatchObject({
-      text: "+1.8 min/h snoring",
+      text: "+1.8 min/h snoring rate",
       sub: "95 % range +0.4 to +3.1 · 6 with, 11 without",
     });
     expect(v.rows[1].text).toBe("No clear difference");
@@ -210,19 +210,19 @@ describe("tags manager and tiles", () => {
     const s = { ...summary(2.14), loudSnorePct: 40, snoreEpisodes: 3 };
     const usual = {
       nights: 7,
+      snoreMinutes: 25.5,
       snoreMinutesPerHour: 3.44,
       loudSnorePct: 35,
-      snoreEpisodes: 2.5,
       coughCount: 1,
-      talkMinutes: 0,
+      talkMinutes: 0.75,
     };
     const t = Object.fromEntries(tiles(s, usual).map((x) => [x.key, x.usual]));
     expect(t).toEqual({
+      snoreTime: "usual 25 m 30 s",
       snore: "usual 3.4",
       loud: "usual 35 %",
-      episodes: "usual 2.5",
       coughs: "usual 1",
-      talk: "usual 0.0",
+      talk: "usual 45 s",
       coverage: undefined,
     });
     expect(tiles(s).every((x) => !x.usual)).toBe(true);

@@ -5,7 +5,8 @@
 import { fmtNum } from "./format";
 
 export const METRIC_VIEW = Object.freeze({
-  snore: { label: "Snoring", unit: "min/h", digits: 1 },
+  time: { label: "Snoring", unit: "min", digits: 0 },
+  snore: { label: "Snoring rate", unit: "min/h", digits: 1 },
   coughs: { label: "Coughs", unit: "a night", digits: 0 },
   talk: { label: "Talking", unit: "min", digits: 1 },
   coverage: { label: "Listened", unit: "%", digits: 0, fixed: [0, 100] },
@@ -16,7 +17,7 @@ export const METRIC_VIEW = Object.freeze({
 export const METRIC_KEYS = Object.freeze(Object.keys(METRIC_VIEW));
 
 /** Metrics a tag effect can be shown for (counts and minutes, not shares or the room). */
-export const EFFECT_METRICS = Object.freeze(["snore", "coughs", "talk"]);
+export const EFFECT_METRICS = Object.freeze(["time", "snore", "coughs", "talk"]);
 
 /** "2.4 min/h" */
 export const metricText = (key, v) => {

@@ -47,7 +47,7 @@ describe("your week, wrapped (D36)", () => {
       "outro",
     ]);
     expect(byId(w, "intro")).toMatchObject({ big: "6–10 Dec", lines: ["3 nights", expect.any(String)] });
-    expect(byId(w, "total")).toMatchObject({ big: "20", lines: ["About 6 songs' worth"] });
+    expect(byId(w, "total")).toMatchObject({ big: "40", lines: ["About 11 songs' worth"] });
     expect(byId(w, "best")).toMatchObject({ big: "Tue 8 Dec", unit: "0.0 min/h" });
     expect(byId(w, "who")).toMatchObject({ eyebrow: "This week's champion", big: "Partner wins", unit: "2–1" });
     expect(byId(w, "top").clip).toMatchObject({ cls: "snore" });

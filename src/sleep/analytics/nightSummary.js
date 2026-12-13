@@ -6,9 +6,13 @@
 import { coveredTime } from "./covered";
 import { median, ratio, round, sumBy } from "./stats";
 import { snorePeakHour } from "./hourly";
+import { longestStretch, snoreStretches, stretchMs } from "./stretches";
 
-/** Bump when a formula changes, so stored summaries are recomputed. */
-export const ANALYTICS_VERSION = 1;
+/**
+ * Bump when a formula changes, so stored summaries are recomputed.
+ * 2: snoring time counts whole stretches, not seconds of sound (D50).
+ */
+export const ANALYTICS_VERSION = 2;
 
 const durSec = (e) => Math.max(0, e.end - e.start) / 1000;
 
@@ -47,7 +51,10 @@ export function summarizeNight({ sessions, minutes, events, episodes, gaps, labe
   const coveredH = coveredSec / 3600;
   const live = events.filter((e) => !e.suppressed);
   const snore = countedSnore(events, config);
-  const snoreSec = sumBy(snore, durSec);
+  const snoreSoundSec = sumBy(snore, durSec);
+  const stretches = snoreStretches(snore, episodes);
+  const snoreSec = stretchMs(stretches) / 1000;
+  const longestRun = longestStretch(stretches);
   const loudSec = sumBy(
     snore.filter((e) => e.band === "loud" || e.band === "veryLoud"),
     durSec,
@@ -70,8 +77,13 @@ export function summarizeNight({ sessions, minutes, events, episodes, gaps, labe
     coveredMinutes: round(coveredSec / 60, 1),
     coveragePct: round(coveragePct, 1),
     snoreMinutesPerHour: coveredH > 0 ? round(snoreSec / 60 / coveredH, 2) : null,
-    loudSnorePct: snoreSec > 0 ? round((loudSec * 100) / snoreSec, 1) : null,
+    loudSnorePct: snoreSoundSec > 0 ? round((loudSec * 100) / snoreSoundSec, 1) : null,
+    // snoring time: whole stretches, short pauses between breaths included (D50)
     snoreMinutes: round(snoreSec / 60, 2),
+    snoreSoundMinutes: round(snoreSoundSec / 60, 2),
+    snoreStretches: stretches.length,
+    longestStretchMin: round((longestRun?.ms ?? 0) / 60000, 2),
+    longestStretchAt: longestRun ? longestRun.start : null,
     snoreEpisodes: episodes.length,
     longestEpisodeMin: round(longest / 60000, 1),
     coughCount: of("cough").length,

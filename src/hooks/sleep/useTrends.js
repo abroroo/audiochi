@@ -37,7 +37,7 @@ export default function useTrends() {
   const [choice, setChoice] = useState({
     range: "30",
     month: endNightOf.slice(0, 7),
-    metric: "snore",
+    metric: "time",
     includePoor: false,
   });
   const [data, setData] = useState({ status: "loading", error: null });

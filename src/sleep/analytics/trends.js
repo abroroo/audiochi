@@ -8,6 +8,7 @@ import { iqr, median } from "./stats";
 
 /** Metrics a trend can show. `quality: false` keeps low-coverage nights (coverage itself). */
 export const TREND_METRICS = Object.freeze({
+  time: { field: "snoreMinutes", quality: true },
   snore: { field: "snoreMinutesPerHour", quality: true },
   coughs: { field: "coughCount", quality: true },
   talk: { field: "talkMinutes", quality: true },

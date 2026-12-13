@@ -71,7 +71,7 @@ describe("TrendsScreen", () => {
   it("ready: chart summary, low-quality toggle, heatmap, gated tag, table", () => {
     const t = hook();
     expect(screen.getByRole("link", { name: "Trends" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText(/^Snoring: usual/)).toBeInTheDocument();
+    expect(screen.getByText(/^Snoring rate: usual/)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Chart, min/h" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Count them" }));
     expect(t.toggleIncludePoor).toHaveBeenCalled();

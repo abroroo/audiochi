@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import useNightReport from "../../hooks/sleep/useNightReport";
 import NightReport from "./NightReport";
-import { reportHook, view } from "./__fixtures__/views";
+import { reportHook, view, withClips } from "./__fixtures__/views";
 import { nightRecords } from "../../sleep/__fixtures__/night";
 
 jest.mock("../../hooks/sleep/useNightReport", () => ({ __esModule: true, default: jest.fn() }));
@@ -34,9 +34,9 @@ describe("NightReport", () => {
     expect(screen.getByRole("heading", { name: "Night of Thu 10 Dec" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Your night, wrapped ▶" })).toBeInTheDocument();
     expect(screen.getByText(/Snoring started around 01:20/)).toBeInTheDocument();
-    const tiles = within(container.querySelector("dl"));
+    const tiles = within(screen.getByRole("heading", { name: "Night of Thu 10 Dec" }).closest("section"));
     expect(tiles.getByText("min/h")).toBeInTheDocument();
-    expect(tiles.getByText("Snore episodes")).toBeInTheDocument();
+    expect(tiles.getByText("Snoring rate")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Night timeline" })).toHaveAttribute(
       "aria-describedby",
       "chart-summary",
@@ -46,6 +46,27 @@ describe("NightReport", () => {
     expect(container.textContent).not.toMatch(/apnea/i);
     fireEvent.click(screen.getByRole("button", { name: "Show as table" }));
     expect(screen.getByRole("table")).toBeInTheDocument();
+  });
+
+  it("morning summary first: snoring time, longest stretch and loudest with play", async () => {
+    const { r } = await renderReport();
+    const region = screen.getByRole("region", { name: "Night summary" });
+    const sum = within(region);
+    expect(region.querySelector("[data-test=snore-time]")).toHaveTextContent("20 m");
+    expect(sum.getByText(/in 1 stretch/)).toBeInTheDocument();
+    expect(sum.getByText("Longest stretch")).toBeInTheDocument();
+    expect(sum.getByText("01:20–01:40")).toBeInTheDocument();
+    expect(sum.getByText("Loudest moment")).toBeInTheDocument();
+    const play = sum.getAllByRole("button", { name: /^Play the/ });
+    // the fixture kept a clip of a light snore only, so the loud one can't be played
+    expect(play.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Play the longest stretch at 01:20–01:40",
+    ]);
+    expect(sum.getByText("Loud snore · no clip kept")).toBeInTheDocument();
+    fireEvent.click(play[0]);
+    expect(r.clipUrl).toHaveBeenCalled();
+    // snore clips sit under their stretch
+    expect(screen.getByRole("region", { name: "Snoring 01:20–01:40, 20 m" })).toBeInTheDocument();
   });
 
   it("empty, short and partial nights say so", async () => {
@@ -91,7 +112,8 @@ describe("NightReport", () => {
       i === 0 ? { ...c, verdict: "me", verdictText: "Me" } : c,
     );
     const noClip = { ...base.views.clips[1], id: "x", clipId: null, clipState: "noClip" };
-    const r = { ...base, views: { ...base.views, clips: [...labelled, noClip], moreClips: 25 } };
+    const views = withClips(base.views, [...labelled, noClip], { moreClips: 25 });
+    const r = { ...base, views };
     useNightReport.mockReturnValue(r);
     render(<NightReport />);
     expect(screen.getByText("No recording kept for this event.")).toBeInTheDocument();
@@ -151,7 +173,7 @@ describe("NightReport", () => {
     };
     const base = await reportHook();
     const clips = base.views.clips.map((c, i) => (i === 0 ? { ...c, verdict: "partner" } : c));
-    useNightReport.mockReturnValue({ ...base, share, views: { ...base.views, clips } });
+    useNightReport.mockReturnValue({ ...base, share, views: withClips(base.views, clips) });
     render(<NightReport />);
     // fixture clips: snore, cough, talk; the talk clip offers no Share
     expect(screen.getAllByRole("button", { name: "Share" })).toHaveLength(2);

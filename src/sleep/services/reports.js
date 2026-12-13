@@ -7,6 +7,7 @@
 import { nightSpan } from "../analytics/merge";
 import { sessionGaps } from "../analytics/covered";
 import { countedSnore } from "../analytics/nightSummary";
+import { snoreStretches } from "../analytics/stretches";
 import { hourly } from "../analytics/hourly";
 import { summaryText } from "../analytics/text";
 import { leftOut } from "../analytics/trends";
@@ -15,6 +16,7 @@ import { createNightIndex } from "./nightIndex";
 
 /** Tile metrics that get a "usual" value: the median of the 7 nights before (08). */
 export const USUAL_FIELDS = Object.freeze([
+  "snoreMinutes",
   "snoreMinutesPerHour",
   "loudSnorePct",
   "snoreEpisodes",
@@ -69,6 +71,7 @@ export function createReports({ repos, config, log }) {
         gaps,
         events: r.events,
         episodes: r.episodes,
+        stretches: snoreStretches(snore, r.episodes),
         minutes: r.minutes,
         clips: r.clips,
         labels: r.labels,

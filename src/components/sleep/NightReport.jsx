@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useNightReport from "../../hooks/sleep/useNightReport";
+import useClipPlayer from "../../hooks/sleep/useClipPlayer";
 import SleepShell from "./SleepShell";
 import ReportSummary from "./ReportSummary";
+import MorningSummary from "./MorningSummary";
 import WhoSnored from "./WhoSnored";
 import NightLandscape from "./NightLandscape";
 import ReportCharts from "./ReportCharts";
@@ -31,9 +33,18 @@ export default function NightReport() {
 
 function ReportBody({ r }) {
   const [confirm, setConfirm] = useState(false);
+  const p = useClipPlayer({ clipUrl: r.clipUrl, revokeUrl: r.revokeUrl });
   const v = r.views;
   return (
     <div className="flex flex-col gap-6" data-report-state={v.report.state}>
+      <audio ref={p.audioRef} {...p.events} preload="none" className="hidden" />
+      <MorningSummary
+        morning={v.morning}
+        when={`${v.report.title} · ${v.report.range}`}
+        player={p.player}
+        onPlay={p.play}
+        onPause={p.pause}
+      />
       {!v.report.short && (
         <button
           type="button"
@@ -48,7 +59,7 @@ function ReportBody({ r }) {
       {!v.report.short && <NightLandscape r={r} />}
       {!v.report.short && <ReportCharts views={v} />}
       <QualityBox quality={v.report.quality} />
-      <ClipList r={r} />
+      <ClipList r={r} p={p} />
       <NightNotes
         tags={r.tags}
         selected={r.nightTags}

@@ -31,11 +31,11 @@ describe("report view", () => {
       multiSession: false,
     });
     expect(v.tiles.map((t) => [t.key, t.value])).toEqual([
-      ["snore", "1.3"],
+      ["snoreTime", "20 m"],
+      ["snore", "2.5"],
       ["loud", "50 %"],
-      ["episodes", "1"],
       ["coughs", "2"],
-      ["talk", "1.0"],
+      ["talk", "1 m"],
       ["coverage", "99 %"],
     ]);
     expect(v.quality.gaps).toEqual([

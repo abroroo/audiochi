@@ -5,20 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  chartSummary,
-  CLIP_PAGE,
-  clipRows,
-  hourBars,
-  pageRows,
-  hourTable,
-  legend,
-  parseNightId,
-  reportView,
-  reviewProgress,
-  timelineRows,
-  whoView,
-} from "../../sleep/view";
+import { CLIP_PAGE, nightViews, parseNightId } from "../../sleep/view";
 import useSleepEngine from "./useSleepEngine";
 import useSessionState from "./useSessionState";
 import useBanners from "./useBanners";
@@ -56,23 +43,10 @@ export default function useNightReport(rawId) {
   }, [engine, load]);
 
   const night = state.night;
-  const views = useMemo(() => {
-    if (!night) return null;
-    const all = clipRows(night, list);
-    const { rows, more } = pageRows(all, list.limit);
-    return {
-      report: reportView(night, { config: engine.config }),
-      timeline: timelineRows(night),
-      bars: hourBars(night),
-      table: hourTable(night),
-      summary: chartSummary(night),
-      legend: legend(night),
-      clips: rows,
-      moreClips: more,
-      progress: reviewProgress(all),
-      who: whoView(night),
-    };
-  }, [night, list, engine]);
+  const views = useMemo(
+    () => (night ? nightViews(night, { list, config: engine.config }) : null),
+    [night, list, engine],
+  );
 
   const write =
     (fn) =>

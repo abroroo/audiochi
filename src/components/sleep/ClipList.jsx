@@ -1,15 +1,31 @@
 "use client";
-/** Clips of the night (07 "Clip review"): class filter, review order, one shared player. */
-import useClipPlayer from "../../hooks/sleep/useClipPlayer";
+/**
+ * Clips of the night (07 "Clip review"): class filter, review order, snore clips under their
+ * stretch (D50). Playback goes through the report's one shared player.
+ */
 import useShareClip from "../../hooks/sleep/useShareClip";
 import { CLIP_FILTERS, CLIP_PAGE } from "../../hooks/sleep/viewText";
 import ClipRow from "./ClipRow";
 
-/** @param {{ r: any }} props  r = useNightReport() */
-export default function ClipList({ r }) {
-  const p = useClipPlayer({ clipUrl: r.clipUrl, revokeUrl: r.revokeUrl });
+/** @param {{ r: any, p: any }} props  r = useNightReport(), p = useClipPlayer() */
+export default function ClipList({ r, p }) {
   const sharing = useShareClip(r.share);
   const { rows, progress } = { rows: r.views.clips, progress: r.views.progress };
+  const row = (x) => (
+    <ClipRow
+      key={x.id}
+      row={x}
+      player={p.player}
+      onPlay={p.play}
+      onPause={p.pause}
+      onSeek={p.seek}
+      onStar={r.star}
+      onRemove={r.removeClip}
+      onLabel={r.label}
+      onUnlabel={r.unlabel}
+      sharing={sharing}
+    />
+  );
   return (
     <section aria-labelledby="clips" className="flex flex-col gap-3">
       <h2 id="clips" className="panel-label flex justify-between">
@@ -47,30 +63,23 @@ export default function ClipList({ r }) {
           Events without recordings
         </button>
       </div>
-      <audio ref={p.audioRef} {...p.events} preload="none" className="hidden" />
       {r.views.moreClips > 0 && (
         <p className="sr-only">{`Showing ${rows.length} of ${rows.length + r.views.moreClips}`}</p>
       )}
       {rows.length === 0 ? (
         <p className="text-sm text-white/55">No clips for this filter.</p>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {rows.map((row) => (
-            <ClipRow
-              key={row.id}
-              row={row}
-              player={p.player}
-              onPlay={p.play}
-              onPause={p.pause}
-              onSeek={p.seek}
-              onStar={r.star}
-              onRemove={r.removeClip}
-              onLabel={r.label}
-              onUnlabel={r.unlabel}
-              sharing={sharing}
-            />
-          ))}
-        </ul>
+        <div className="flex flex-col gap-4">
+          {r.views.clipGroups.map((g) =>
+            g.title ? (
+              <StretchGroup key={g.key} group={g} row={row} />
+            ) : (
+              <ul key={g.key} className="flex flex-col gap-2">
+                {g.rows.map(row)}
+              </ul>
+            ),
+          )}
+        </div>
       )}
       {r.views.moreClips > 0 && (
         <button
@@ -81,6 +90,21 @@ export default function ClipList({ r }) {
           Show {Math.min(CLIP_PAGE, r.views.moreClips)} more ({r.views.moreClips} hidden)
         </button>
       )}
+    </section>
+  );
+}
+
+const HEAD = "flex items-baseline justify-between gap-2 border-l-2 border-[var(--accent)] pl-2";
+
+/** One snoring stretch: its time and length, then its clips. */
+function StretchGroup({ group: g, row }) {
+  return (
+    <section aria-label={`${g.title}, ${g.detail}`} className="flex flex-col gap-2">
+      <h3 className={HEAD}>
+        <span className="text-sm font-medium">{g.title}</span>
+        <span className="font-mono text-xs text-white/60">{g.detail}</span>
+      </h3>
+      <ul className="flex flex-col gap-2">{g.rows.map(row)}</ul>
     </section>
   );
 }

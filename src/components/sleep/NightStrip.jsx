@@ -1,5 +1,5 @@
 "use client";
-/** Last nights (7 on home) as bars of snore min/h (07 "Home", D35); empty nights dashed. */
+/** Last nights (7 on home) as bars of snoring time (07 "Home", D35, D50); empty nights dashed. */
 import Link from "next/link";
 
 const H = 72; // px of the tallest bar
@@ -41,7 +41,7 @@ export default function NightStrip({ strip }) {
     <section aria-labelledby="strip-h" className="flex flex-col gap-2">
       <h2 id="strip-h" className="panel-label flex justify-between gap-2">
         <span>{strip.title}</span>
-        <span className="normal-case tracking-normal text-white/55">min/h snoring</span>
+        <span className="normal-case tracking-normal text-white/55">snoring time</span>
       </h2>
       <div className="flex h-[104px] items-stretch border-b border-[var(--line)] pb-1">
         {strip.bars.map((b) => (

@@ -38,7 +38,7 @@ describe("your night, wrapped (D36)", () => {
       big: "Thu 10 Dec",
       lines: ["Listened 7 h 57 m", "23:00 – 07:00"],
     });
-    expect(byId(w, "snore")).toMatchObject({ big: "10", unit: "minutes" });
+    expect(byId(w, "snore")).toMatchObject({ big: "20", unit: "minutes" });
     expect(new Set(w.slides.map((s) => s.theme.bg)).size).toBe(w.slides.length);
     expect(w.share).toMatchObject({ fileBase: "night-wrapped-2026-12-10" });
   });

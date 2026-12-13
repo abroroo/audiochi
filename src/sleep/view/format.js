@@ -14,6 +14,22 @@ export function fmtDuration(ms) {
   return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} m` : `${m} m`;
 }
 
+/**
+ * An exact span for snoring and talking time: "45 s", "12 m 30 s", "1 h 12 m". Seconds are
+ * dropped from an hour up; "0 s" for nothing at all.
+ */
+export function fmtSpan(ms) {
+  if (!ok(ms)) return DASH;
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) {
+    const m = Math.floor(s / 60);
+    return s % 60 ? `${m} m ${s % 60} s` : `${m} m`;
+  }
+  const m = Math.round(s / 60);
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} m`;
+}
+
 /** Elapsed time for the night screen: "6:05:09". */
 export function fmtElapsed(ms) {
   const s = Math.max(0, Math.floor((ok(ms) ? ms : 0) / 1000));

@@ -4,7 +4,7 @@
  * nights marked), then the scoreboard and recent nights. First run keeps the start cards.
  */
 import { median } from "../analytics/stats";
-import { fmtDuration, fmtNight, fmtNum, fmtPct } from "./format";
+import { fmtDuration, fmtNight, fmtPct, fmtSpan } from "./format";
 
 const DAY = 86400000;
 const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -32,10 +32,12 @@ export function homeLayout(vm, nights) {
   return nights.length ? "records" : "first";
 }
 
-const snoreOf = (s) => (s && !s.short ? s.snoreMinutesPerHour : null);
+/** Snoring time in minutes (whole stretches, D50), null for a night too short to count. */
+const snoreOf = (s) => (s && !s.short && Number.isFinite(s.snoreMinutes) ? s.snoreMinutes : null);
+const span = (min) => fmtSpan(min * 60000);
 
 /**
- * Bars of snore min/h for the `days` nights ending at the later of `endNightOf` (last night,
+ * Bars of snoring time for the `days` nights ending at the later of `endNightOf` (last night,
  * on the device) and the newest recorded night. Nights without a recording are "empty".
  * @param {any[]} recent engine.reports.recent()
  * @param {{ endNightOf: string, days?: number }} opts
@@ -49,7 +51,7 @@ export function nightStrip(recent, { endNightOf, days = 7 }) {
     const n = byNight.get(nightOf);
     const value = snoreOf(n?.summary);
     const state = !n ? "empty" : n.summary?.short ? "short" : "ok";
-    const what = LABELS[state] || `${fmtNum(value, 1)} min/h`;
+    const what = LABELS[state] || (value > 0 ? `${span(value)} snoring` : "no snoring");
     bars.push({
       nightOf,
       state,
@@ -65,12 +67,23 @@ export function nightStrip(recent, { endNightOf, days = 7 }) {
     b.pct = b.value === null ? 0 : Math.max(4, Math.round((b.value / max) * 100));
   }
   const recorded = bars.filter((b) => b.state !== "empty").length;
-  const usual = values.length >= 3 ? fmtNum(median(values), 1) : null;
+  const usual = values.length >= 3 ? span(median(values)) : null;
   return {
     bars,
     title: `Last ${days} nights`,
-    note: `${recorded} of ${days} nights recorded${usual ? ` · usual ${usual} min/h` : ""}`,
+    note: `${recorded} of ${days} nights recorded${usual ? ` · usual ${usual}` : ""}`,
   };
+}
+
+const plural = (n, w, many = `${w}s`) => `${n} ${n === 1 ? w : many}`;
+
+/** "3 stretches, longest 12 m · 5 coughs · listened 98 %" */
+function heroSub(s) {
+  const n = s.snoreStretches ?? 0;
+  const snore = n
+    ? `${plural(n, "stretch", "stretches")}, longest ${span(s.longestStretchMin ?? 0)}`
+    : "no snoring";
+  return `${snore} · ${plural(s.coughCount ?? 0, "cough")} · listened ${fmtPct(s.coveragePct)}`;
 }
 
 /**
@@ -85,12 +98,9 @@ export function heroView(night, who) {
     href: `/sleep/night?id=${night.nightOf}`,
     date: fmtNight(night.nightOf),
     length: fmtDuration(night.end - night.start),
-    value: short ? "—" : fmtNum(s.snoreMinutesPerHour, 1),
-    unit: short ? "too short to summarise" : "min/h snoring",
-    sub: short
-      ? null
-      : `${s.snoreEpisodes ?? 0} snore episodes · ${s.coughCount ?? 0} coughs · ` +
-        `listened ${fmtPct(s.coveragePct)}`,
+    value: short ? "—" : span(s.snoreMinutes ?? 0),
+    unit: short ? "too short to summarise" : "snoring",
+    sub: short ? null : heroSub(s),
     who: who ? (who.empty ? "Who snored? Label a few clips to find out." : who.line) : null,
   };
 }

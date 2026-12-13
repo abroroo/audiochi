@@ -80,7 +80,7 @@ export function trendsView({ nights, heat, tags, config, range, metric, includeP
       wider: RANGES.filter((x) => x.days && x.days > (Number(range.key) || 31)).slice(0, 1),
     };
   }
-  const key = METRIC_KEYS.includes(metric) ? metric : "snore";
+  const key = METRIC_KEYS.includes(metric) ? metric : "time";
   const series = trendSeries(nights, { metric: key, window: t.rollingNights, includePoor });
   const fxMetric = EFFECT_METRICS.includes(key) ? key : "snore";
   const fx = tagEffects(nights, tags, {

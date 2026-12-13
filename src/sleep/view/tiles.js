@@ -2,7 +2,9 @@
  * Night report summary tiles (07 "Summary tiles", 08 "Night report contents"): the night's
  * value with its unit, and "usual" (the median of the 7 nights before) for context.
  */
-import { fmtDuration, fmtNum, fmtPct } from "./format";
+import { fmtDuration, fmtNum, fmtPct, fmtSpan } from "./format";
+
+const span = (min) => fmtSpan(min * 60000);
 
 /** A median count: whole when it is whole (2), else one decimal (2.5). */
 const count = (x) => fmtNum(x, Number.isInteger(x) ? 0 : 1);
@@ -21,8 +23,15 @@ export function tiles(s, usual = null) {
   const u = (field, fmt) => usualOf(usual, field, fmt);
   return [
     {
-      key: "snore",
+      key: "snoreTime",
       label: "Snoring",
+      value: span(s.snoreMinutes),
+      unit: "",
+      usual: u("snoreMinutes", span),
+    },
+    {
+      key: "snore",
+      label: "Snoring rate",
       value: fmtNum(s.snoreMinutesPerHour, 1),
       unit: "min/h",
       usual: u("snoreMinutesPerHour", (x) => fmtNum(x, 1)),
@@ -35,13 +44,6 @@ export function tiles(s, usual = null) {
       usual: u("loudSnorePct", fmtPct),
     },
     {
-      key: "episodes",
-      label: "Snore episodes",
-      value: String(s.snoreEpisodes),
-      unit: "",
-      usual: u("snoreEpisodes", count),
-    },
-    {
       key: "coughs",
       label: "Coughs",
       value: String(s.coughCount),
@@ -51,9 +53,9 @@ export function tiles(s, usual = null) {
     {
       key: "talk",
       label: "Talking",
-      value: fmtNum(s.talkMinutes, 1),
-      unit: "min",
-      usual: u("talkMinutes", (x) => fmtNum(x, 1)),
+      value: span(s.talkMinutes),
+      unit: "",
+      usual: u("talkMinutes", span),
     },
     {
       key: "coverage",
